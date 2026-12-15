@@ -77,15 +77,19 @@ Open `edge://extensions`, enable **Developer mode**, click **Load unpacked**, an
 4. During a detected ad, expect the popup to report boosting, the ad to play faster, and
    sound to be muted. The browser may accept a lower speed than requested.
 5. When the ad ends, confirm your previous speed and mute state return. AdSpeeder changes
-   playback; it does not remove the ad or click Skip.
-6. Optional: switch **AdSpeeder on** off during an ad. The saved speed and mute state should
+   playback; it does not remove the ad. If the player stops on its **Skip** button after a
+   sped-up ad, AdSpeeder gives your speed and sound back, focuses the button (press
+   **Enter**) and shows **SKIP** on its icon.
+6. Optional: press **Alt+Shift+A** (the panic shortcut) or switch **AdSpeeder on** off
+   during an ad. The saved speed and mute state should
    return. Turn it on again to continue testing.
 
 **Netflix:** use your own account on a plan that shows ads. In the popup, click **Settings**,
-turn on **Netflix · Experimental**, then open or refresh a Netflix watch page. Repeat the
+turn on **Netflix · Experimental** and allow access to netflix.com when the browser asks,
+then open or refresh a Netflix watch page. Repeat the
 checks above. Netflix can attempt up to **16×**, with fallback if the browser rejects a
-rate. Detection uses the English **Ad** label observed in a user capture. Other languages
-and smooth real Netflix playback at 16× remain unverified. If playback stalls, select a
+rate. Detection uses the **Ad** label observed in a user capture, plus common translations
+that are not yet verified. Smooth real Netflix playback at 16× remains unverified. If playback stalls, select a
 lower speed or turn Netflix off in Settings.
 
 ### 4. Run repeatable checks without an account
@@ -110,12 +114,13 @@ The browser runs in the background. The terminal prints the result for each scen
 | `npm` is missing or the build fails | Install Node.js 24, reopen the terminal, and check `node --version` and `npm --version`. Run `npm ci` in the folder containing `package.json`.                                       |
 | Cannot find the manifest            | Build your browser version first. Firefox loads the manifest file; Chrome and Edge load the output folder.                                                                           |
 | Popup says access is needed         | Grant site access in the popup or browser extension settings, then refresh the video page.                                                                                           |
-| Netflix does nothing                | Enable **Netflix · Experimental** in Settings. Check that an ad is playing and the interface shows the English **Ad** label.                                                         |
+| Netflix does nothing                | Enable **Netflix · Experimental** in Settings and allow netflix.com access. Check that an ad is playing and the interface shows the **Ad** label.                                    |
 | No ads appear                       | Use an account that receives ads and temporarily disable other ad blockers. Ad availability depends on the service and account. Use the local automated demo for a repeatable check. |
 | Changes do not appear               | Rebuild for your browser, reload AdSpeeder on the browser's extensions/debugging page, then refresh the video tab.                                                                   |
 | Firefox extension disappeared       | Load the temporary add-on again after restarting Firefox.                                                                                                                            |
 
-For a useful bug report, include the browser/version, platform, selected speed, whether
+The quickest way to report a bug is **Report a problem** in the popup: it opens a GitHub
+issue with the technical details filled in. Otherwise, include the browser/version, platform, selected speed, whether
 boosting started, and whether speed and sound restored. In **Settings**, enable debug logging
 and export events after reproducing the issue. Review the exported JSON before sharing it.
 

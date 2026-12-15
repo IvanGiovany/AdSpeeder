@@ -3,6 +3,16 @@
 Manual checks against real sites and browsers (§5 Phase 3, Appendix "Selector maintenance").
 Automated tests never touch the real sites; this file is where the hand-run results go.
 
+## YouTube live capture (2026-12-15, desktop Chromium, no extension loaded)
+
+A pre-roll pod ("1 of 2", 27.4 s Stripe ad) on a desktop watch page showed: player root
+classes `ad-created ad-showing ad-interrupting`; overlay `.ytp-ad-player-overlay-layout`;
+pod index `.ytp-ad-pod-index` with text `1 of 2`; label `.ytp-ad-badge__text--clean-player`
+("Sponsored"); skip/preview slot `.ytp-ad-player-overlay-layout__skip-or-preview-container`.
+`.ytp-ad-badge__text` and `.ytp-ad-duration-remaining` were **not** present. Selectors
+`2026.12.15-1` put the pod index first in the badge chain and add `.ytp-skip-ad-button`. The
+stuck-on-Skip state (D35) was not reproduced: no further ads were served in that session.
+
 ## Netflix live capture (user supplied, 2026-10-30)
 
 On a Netflix ad tier watch page, the page console returned `adInfo: true`, `adText: "Ad"`

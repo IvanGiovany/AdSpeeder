@@ -1,4 +1,24 @@
-# Handoff — 2026-10-30 review candidate
+# Handoff — 2026-12-15 release hardening
+
+## Latest: release-hardening branch (2026-12-15)
+
+A professional review found the code solid but not release-ready; the branch applies its patch
+plan and the owner's priorities. Gates: typecheck, lint, **350 unit**, **8 e2e** (Chrome),
+Chrome/Firefox/Edge builds pass. Decisions D35–D37 in BUILD_PLAN.md.
+
+- D35: content is never boosted on a source change until the adapter confirms ad media; when
+  YouTube holds on Skip after an ad, state is restored, Skip is focused and pressed once, and
+  the badge shows SKIP. YouTube selectors `2026.12.15-1` from a live capture.
+- D36: Netflix hosts are optional permissions; any-language ad label (translations unverified).
+- D37: detection health warning, Report a problem, Alt+Shift+A panic shortcut.
+- Review fixes: serialized settings writes, shared host list, late 1x reset, pod-gap user
+  overrides, stale crash markers, debug error text, popup polling, Safari-only bridge WAR and
+  ready attribute, stable pod e2e bound.
+
+**Next:** run docs/RELEASE-TEST-CHECKLIST.md on real sites (owner), fix what it finds, then the
+store items at its end. The stuck-on-Skip state was not reproduced live; confirm Y5 first.
+
+## Earlier: 2026-10-30 review candidate
 
 Read AGENTS.md, this file, then BUILD_PLAN.md (§1–§5 and decisions). The owner's overrides
 applied only to this run: Phases 4–6 proceeded without pauses and ambiguities were provisional.

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- YouTube: content is never sped up when it loads while the ad markers are still clearing;
+  the new source is boosted only once it is confirmed to be an ad (D35).
+- YouTube: when an ad has played out and the player waits on Skip, your speed and sound come
+  back, the Skip button gets keyboard focus (press Enter), and the badge shows SKIP (D35).
+- YouTube selectors `2026.12.15-1` from a live capture: pod index, clean-player badge, skip
+  button.
+- Netflix asks for site access only when you turn it on, and recognises the ad label in more
+  languages (D36).
+- New: detection health warning, Report a problem, and the Alt+Shift+A on/off shortcut (D37).
+- Fixes: settings changes from the popup and Settings no longer overwrite each other; a late
+  reset to 1x after an ad is undone once; speed changes between pod ads are kept; stale crash
+  markers are ignored; debug exports keep error messages; fewer page fingerprints outside Safari.
+- Tests: the pod e2e overrun check no longer fails on timer jitter.
+
 - Netflix (Experimental): if the player re-applies the ad speed shortly after an ad, AdSpeeder
   now puts your speed back (D34). Buffering stalls during a boosted Netflix ad halve the ad
   speed for the rest of that break instead of starving the stream. Unverified on a live account.
