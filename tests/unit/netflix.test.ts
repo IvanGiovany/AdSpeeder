@@ -1,7 +1,7 @@
 /** @vitest-environment-options {"url":"https://www.netflix.com/watch/123"} */
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { NetflixAdapter } from '../../src/platforms/netflix/NetflixAdapter';
+import { isAdLabel, NetflixAdapter } from '../../src/platforms/netflix/NetflixAdapter';
 import { defaultSettings } from '../../src/shared/settings';
 import { silentLogger } from './helpers/logger';
 const lifetimes: AbortController[] = [];
@@ -64,4 +64,27 @@ it('coalesces 500 player mutations and disconnects watchers on destroy', async (
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(adapter.count).toBe(stopped);
   observe.mockRestore();
+});
+
+it.each([
+  ['Ad', true],
+  ['Anuncio', true],
+  ['Werbung', true],
+  ['Publicité', true],
+  ['広告', true],
+  ['Ad · 0:15', true],
+  ['Episode', false],
+  ['Adventure', false],
+  ['', false],
+])('isAdLabel(%j) = %s (P7, any language)', (text, expected) => {
+  expect(isAdLabel(text)).toBe(expected);
+});
+
+it('detects a non-English ad label', async () => {
+  const adapter = await start();
+  const label = document.querySelector('[data-uia="ads-info-text"]');
+  if (!label) throw new Error('Missing ad label');
+  label.textContent = 'Anuncio';
+  expect(adapter.evaluateNow()).toMatchObject({ active: true, kind: 'ad' });
+  adapter.destroy();
 });

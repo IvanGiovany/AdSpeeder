@@ -10,6 +10,18 @@ export const PLATFORM_MATCHES = {
   netflix: ['*://www.netflix.com/*'],
 } as const satisfies Record<PlatformId, readonly string[]>;
 
+/**
+ * Platforms whose hosts are `optional_host_permissions`, asked for only when the user turns
+ * the platform on (review P7). The experimental ones: users who never enable Netflix never
+ * see a Netflix permission warning.
+ */
+export const OPTIONAL_PLATFORMS: readonly PlatformId[] = ['netflix'];
+
+/** Match patterns to request when the user turns `id` on; empty when always granted. */
+export function optionalOrigins(id: PlatformId): string[] {
+  return OPTIONAL_PLATFORMS.includes(id) ? [...PLATFORM_MATCHES[id]] : [];
+}
+
 /** Host of a manifest match pattern such as `*://www.youtube.com/*`. */
 export function patternHost(pattern: string): string | null {
   return /^[^:]+:\/\/([^/]+)\//.exec(pattern)?.[1] ?? null;

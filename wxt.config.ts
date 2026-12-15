@@ -1,5 +1,6 @@
 import { defineConfig } from 'wxt';
 import { ADAPTERS, def } from './src/platforms/registry';
+import { OPTIONAL_PLATFORMS } from './src/shared/hosts';
 import { TOGGLE_COMMAND } from './src/shared/settings';
 
 // §4.1: one file serves both the MAIN-world content script and the <script src> fallback
@@ -13,7 +14,13 @@ const GECKO_ID = '{3d61e7dc-3366-453e-aa30-a80805d29ed4}';
 const GECKO_MIN_VERSION = '140.0';
 const GECKO_ANDROID_MIN_VERSION = '142.0';
 
-const hostPermissions = [...new Set(ADAPTERS.flatMap((a) => a.matches))];
+// P7: experimental platforms' hosts are optional and requested when the user enables them.
+const hostPermissions = [
+  ...new Set(ADAPTERS.filter((a) => !OPTIONAL_PLATFORMS.includes(a.id)).flatMap((a) => a.matches)),
+];
+const optionalHostPermissions = [
+  ...new Set(ADAPTERS.filter((a) => OPTIONAL_PLATFORMS.includes(a.id)).flatMap((a) => a.matches)),
+];
 const youtubeMatches = [...def('youtube').matches];
 
 export default defineConfig({
@@ -60,6 +67,7 @@ export default defineConfig({
       },
     },
     host_permissions: hostPermissions,
+    optional_host_permissions: optionalHostPermissions,
     web_accessible_resources: [{ resources: [BRIDGE_FILE], matches: youtubeMatches }],
     ...(browser === 'firefox' && {
       browser_specific_settings: {

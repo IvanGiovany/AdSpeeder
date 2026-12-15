@@ -1,4 +1,5 @@
 import { browser } from '../../shared/browser';
+import { optionalOrigins } from '../../shared/hosts';
 import { sendMessage, sendTabMessage, type DebugEvent } from '../../shared/messaging';
 import {
   getSettings,
@@ -45,7 +46,22 @@ function render(s: Settings) {
         checked: s.platforms[id],
         signal: life,
         onChange: (enabled) => {
-          change({ platforms: { [id]: enabled } });
+          const origins = optionalOrigins(id);
+          if (origins.length === 0) {
+            change({ platforms: { [id]: enabled } });
+          } else if (enabled) {
+            // P7: ask for the site only now; request() must run inside this click.
+            void browser.permissions
+              .request({ origins })
+              .then((granted) => {
+                if (granted) change({ platforms: { [id]: true } });
+                else void getSettings().then(render);
+              })
+              .catch(showError);
+          } else {
+            change({ platforms: { [id]: false } });
+            void browser.permissions.remove({ origins }).catch(() => undefined);
+          }
         },
       }),
     ),
@@ -133,6 +149,9 @@ const actions: Record<string, () => Promise<unknown>> = {
   },
   'reset-settings': async () => {
     await sendMessage({ type: 'reset-settings' });
+    // Defaults turn Netflix off: give its optional site access back too (P7).
+    const origins = PLATFORM_IDS.flatMap((id) => optionalOrigins(id));
+    if (origins.length > 0) await browser.permissions.remove({ origins }).catch(() => undefined);
     saved();
   },
   export: async () => {

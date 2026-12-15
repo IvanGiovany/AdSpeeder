@@ -5,12 +5,36 @@ import {
   type Page,
   type Route,
 } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const EXTENSION = resolve(ROOT, '.output/chrome-mv3');
+
+/**
+ * P7: Netflix's hosts are optional permissions that a real user grants from the options page,
+ * through a browser prompt Playwright can't answer. The tests load a copy of the build whose
+ * manifest has them granted up front; the release build itself is untouched (manifest.spec.ts
+ * checks that one).
+ */
+function grantedCopy(): string {
+  const dir = mkdtempSync(resolve(tmpdir(), 'adspeeder-e2e-'));
+  cpSync(EXTENSION, dir, { recursive: true });
+  const file = resolve(dir, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(file, 'utf8')) as {
+    host_permissions?: string[];
+    optional_host_permissions?: string[];
+  };
+  manifest.host_permissions = [
+    ...(manifest.host_permissions ?? []),
+    ...(manifest.optional_host_permissions ?? []),
+  ];
+  delete manifest.optional_host_permissions;
+  writeFileSync(file, JSON.stringify(manifest));
+  return dir;
+}
 const FIXTURES = resolve(ROOT, 'tests/fixtures');
 
 /** `?v=<scenario>` â†’ fixture file, served as https://www.youtube.com/watch?v=<scenario>. */
@@ -81,12 +105,13 @@ export const test = base.extend<{ context: BrowserContext; blocked: string[] }>(
     if (!existsSync(resolve(EXTENSION, 'manifest.json'))) {
       throw new Error('No Chromium build found: run `npm run build:chrome` first.');
     }
+    const extension = grantedCopy();
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium', // new headless mode, which supports extensions
       headless: true,
       args: [
-        `--disable-extensions-except=${EXTENSION}`,
-        `--load-extension=${EXTENSION}`,
+        `--disable-extensions-except=${extension}`,
+        `--load-extension=${extension}`,
         '--autoplay-policy=no-user-gesture-required',
         '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost',
       ],

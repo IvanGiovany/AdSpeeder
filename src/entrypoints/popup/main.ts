@@ -116,10 +116,15 @@ async function refresh() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   let next: TabStatus | null = null;
   let access = true;
+  let platformOff = false;
   origins = [];
   if (tab?.url) {
     const url = new URL(tab.url);
-    if (platformForHost(url.hostname)) {
+    const platform = platformForHost(url.hostname);
+    // P7: a platform the user hasn't turned on needs no access yet; say how to turn it on.
+    if (platform && !settings.platforms[platform]) {
+      platformOff = true;
+    } else if (platform) {
       origins = [`*://${url.hostname}/*`];
       access = await browser.permissions.contains({ origins });
     }
@@ -136,7 +141,7 @@ async function refresh() {
     access = await browser.permissions.contains({ origins: declared });
     if (!access) origins = declared;
   }
-  if (tab?.id !== undefined && access)
+  if (tab?.id !== undefined && access && !platformOff)
     next = await sendTabMessage(tab.id, { type: 'get-status' }).catch(() => null);
   if (next?.maxRate !== status?.maxRate) {
     status = next;
@@ -147,9 +152,11 @@ async function refresh() {
   if (label)
     label.textContent = !settings.enabled
       ? 'AdSpeeder is off'
-      : !access
-        ? 'Access needed · grant access or enable this site in Safari settings'
-        : formatStatus(status);
+      : platformOff
+        ? 'This site is off · turn it on in Settings'
+        : !access
+          ? 'Access needed · grant access or enable this site in Safari settings'
+          : formatStatus(status);
   if (grant) grant.hidden = access;
   const health = document.getElementById('health');
   if (health) {

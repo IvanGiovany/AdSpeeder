@@ -20,3 +20,16 @@ describe('shared host list', () => {
     expect(platformForHost('')).toBeNull();
   });
 });
+
+describe('optional platforms (P7)', () => {
+  it('are exactly the experimental adapters', async () => {
+    const { OPTIONAL_PLATFORMS, optionalOrigins } = await import('../../src/shared/hosts');
+    expect([...OPTIONAL_PLATFORMS].sort()).toEqual(
+      ADAPTERS.filter((a) => a.experimental)
+        .map((a) => a.id)
+        .sort(),
+    );
+    expect(optionalOrigins('netflix')).toEqual(['*://www.netflix.com/*']);
+    expect(optionalOrigins('youtube')).toEqual([]);
+  });
+});
