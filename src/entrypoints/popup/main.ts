@@ -1,4 +1,5 @@
 import { browser } from '../../shared/browser';
+import { platformForHost } from '../../shared/hosts';
 import { sendMessage, sendTabMessage, type TabStatus } from '../../shared/messaging';
 import {
   getSettings,
@@ -105,11 +106,7 @@ async function refresh() {
   origins = [];
   if (tab?.url) {
     const url = new URL(tab.url);
-    if (
-      ['www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'www.netflix.com'].includes(
-        url.hostname,
-      )
-    ) {
+    if (platformForHost(url.hostname)) {
       origins = [`*://${url.hostname}/*`];
       access = await browser.permissions.contains({ origins });
     }

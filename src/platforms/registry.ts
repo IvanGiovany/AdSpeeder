@@ -1,3 +1,4 @@
+import { PLATFORM_MATCHES } from '../shared/hosts';
 import type { PlatformAdapter, PlatformId } from './PlatformAdapter';
 import { NetflixAdapter } from './netflix/NetflixAdapter';
 import { YouTubeAdapter } from './youtube/YouTubeAdapter';
@@ -16,7 +17,7 @@ export const ADAPTERS = [
   {
     id: 'youtube',
     displayName: 'YouTube',
-    matches: ['*://www.youtube.com/*', '*://m.youtube.com/*', '*://music.youtube.com/*'],
+    matches: PLATFORM_MATCHES.youtube,
     defaultEnabled: true,
     experimental: false,
     create: () => new YouTubeAdapter(),
@@ -24,7 +25,7 @@ export const ADAPTERS = [
   {
     id: 'netflix',
     displayName: 'Netflix',
-    matches: ['*://www.netflix.com/*'],
+    matches: PLATFORM_MATCHES.netflix,
     defaultEnabled: false,
     experimental: true,
     create: () => new NetflixAdapter(),
