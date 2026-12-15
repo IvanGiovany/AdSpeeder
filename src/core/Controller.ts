@@ -152,7 +152,9 @@ export class Controller {
       { once: true, signal: this.lifetime.signal },
     );
 
-    this.engine = new VideoEngine(this.probe, this.log, this.lifetime.signal);
+    this.engine = new VideoEngine(this.probe, this.log, this.lifetime.signal, () =>
+      this.isRecentUserInput(),
+    );
     this.meter = new StatsMeter(this.now);
     this.guard = new RateGuard(
       {

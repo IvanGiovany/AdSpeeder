@@ -52,6 +52,8 @@ export class VideoEngine {
     private readonly log: Logger,
     /** Ends post-restore watches when the content script unloads (CLAUDE.md teardown rule). */
     private readonly signal?: AbortSignal,
+    /** P5: true within the trusted-input window, so a user's own 1x is never undone. */
+    private readonly isRecentUserInput: () => boolean = () => false,
   ) {}
 
   /**
@@ -237,18 +239,31 @@ export class VideoEngine {
       },
       { once: true },
     );
-    if (boostedRate !== null && !sameRate(boostedRate, snapshot.playbackRate)) {
+    const leakRate =
+      boostedRate !== null && !sameRate(boostedRate, snapshot.playbackRate) ? boostedRate : null;
+    // P5: a load reset to 1.0 can also land after the 500 ms check (slow start); undo one.
+    const watchReset = !sameRate(snapshot.playbackRate, 1);
+    if (leakRate !== null || watchReset) {
       let rewrites = 0;
+      let resetFixed = false;
       v.addEventListener(
         'ratechange',
         () => {
-          if (settled() || !sameRate(v.playbackRate, boostedRate)) return;
-          if (rewrites >= MAX_LEAK_REWRITES) return;
-          rewrites += 1;
-          this.log.info(
-            `boost rate ${String(boostedRate)} leaked back after restore → ${String(snapshot.playbackRate)}`,
-          );
-          this.writeRate(v, snapshot.playbackRate);
+          if (settled()) return;
+          const current = v.playbackRate;
+          if (leakRate !== null && sameRate(current, leakRate)) {
+            if (rewrites >= MAX_LEAK_REWRITES) return;
+            rewrites += 1;
+            this.log.info(
+              `boost rate ${String(leakRate)} leaked back after restore → ${String(snapshot.playbackRate)}`,
+            );
+            this.writeRate(v, snapshot.playbackRate);
+          } else if (watchReset && !resetFixed && sameRate(current, 1)) {
+            if (this.isRecentUserInput()) return; // the user picked 1x themselves
+            resetFixed = true;
+            this.log.info(`late reset to 1x after restore → ${String(snapshot.playbackRate)}`);
+            this.writeRate(v, snapshot.playbackRate);
+          }
         },
         { signal: watch.signal },
       );
