@@ -113,6 +113,14 @@ export class Controller {
   private capTimer: ReturnType<typeof setTimeout> | null = null;
   private capMode: CapMode | null = null;
   private pageIsWatch = false;
+  /**
+   * D35: a new source loaded while boosting. The rate stays at the user's until the adapter
+   * confirms the new media is an ad, so content loading under a lingering ad marker never
+   * plays boosted. Only used when the adapter implements isAdMediaConfirmed().
+   */
+  private awaitingAdConfirm = false;
+  /** D35: the adapter reported the player waiting on its Skip button. */
+  private waitingForSkip = false;
   private driftStreak = 0;
   private readonly unsubscribers: (() => void)[] = [];
   private destroyed = false;
@@ -297,6 +305,13 @@ export class Controller {
   private onSnapshot(snapshot: AdStateSnapshot): void {
     if (this.destroyed) return;
     this.latest = snapshot;
+    const waiting = snapshot.waitingForSkip === true;
+    if (waiting !== this.waitingForSkip) {
+      this.waitingForSkip = waiting;
+      if (waiting) this.log.info('ad media ended; the player is waiting for Skip');
+      this.report();
+    }
+    this.confirmAdMedia();
     const aboveEnter = snapshot.confidence >= this.thresholds.enterThreshold;
     const belowExit = snapshot.confidence <= this.thresholds.exitThreshold;
     if (aboveEnter) this.lastActive = snapshot;
@@ -387,10 +402,35 @@ export class Controller {
     const signal = this.tracker?.bindingSignal ?? this.lifetime.signal;
     const isBoosted = () => v === this.boostedVideo && isBoostedPhase(this.machine.phase);
 
+    // D35: a new source while boosting is not trusted to be an ad until the adapter says so.
+    v.addEventListener(
+      'loadstart',
+      () => {
+        if (!isBoosted() || this.machine.phase !== 'BOOSTING') return;
+        if (!this.adapter.isAdMediaConfirmed) return;
+        if (this.engine.appliedRate(v) === null) return;
+        this.awaitingAdConfirm = true;
+        this.guard.disarm();
+        this.engine.restoreRate(v);
+        this.meter.setRate(null);
+        this.log.debug(
+          'new source while boosting; holding the rate until it is confirmed as an ad',
+        );
+      },
+      { signal },
+    );
     // §3.2: the media load algorithm resets playbackRate on a new source.
     const onLoad = () => {
+      if (!isBoosted()) return;
+      if (this.awaitingAdConfirm) {
+        // The load reset the rate to 1.0: give the user's rate back, keep the mute.
+        this.engine.restoreRate(v);
+        this.engine.reassert(v, { rate: false });
+        this.confirmAdMedia();
+        return;
+      }
       // The rate only while BOOSTING: not when CONTESTED, nor in EXIT_PENDING (D25).
-      if (isBoosted()) this.engine.reassert(v, { rate: this.machine.phase === 'BOOSTING' });
+      this.engine.reassert(v, { rate: this.machine.phase === 'BOOSTING' });
     };
     for (const type of ['loadedmetadata', 'playing', 'seeked']) {
       v.addEventListener(type, onLoad, { signal });
@@ -445,6 +485,19 @@ export class Controller {
       },
       { signal },
     );
+  }
+
+  /** D35: re-boosts a source that loaded mid-segment once the adapter confirms it is an ad. */
+  private confirmAdMedia(): void {
+    const v = this.boostedVideo;
+    if (!this.awaitingAdConfirm || !v || this.machine.phase !== 'BOOSTING') return;
+    if (this.adapter.isAdMediaConfirmed?.() !== true) return;
+    this.awaitingAdConfirm = false;
+    this.log.debug('new source confirmed as an ad; boosting');
+    this.applyBoost(v);
+    this.armGuard();
+    this.syncCap();
+    this.report();
   }
 
   /**
@@ -517,6 +570,7 @@ export class Controller {
         if (!v) return;
         this.boostedVideo = v;
         this.stallCeiling = null;
+        this.awaitingAdConfirm = false;
         this.boostStartedAt = v.currentTime;
         const rate = this.applyBoost(v);
         this.meter.startSegment({ currentTime: v.currentTime, rate, pod: this.latest?.pod });
@@ -532,6 +586,7 @@ export class Controller {
       case 'reboost': {
         const v = this.boostedVideo;
         if (!v) return;
+        this.awaitingAdConfirm = false;
         this.applyBoost(v);
         this.meter.resume(v.currentTime);
         return;
@@ -563,6 +618,7 @@ export class Controller {
       case 'restore': {
         const v = this.boostedVideo;
         this.boostedVideo = null;
+        this.awaitingAdConfirm = false;
         this.meter.endSegment(v?.currentTime);
         this.engine.restore(v);
         this.stallCeiling = null;
@@ -700,7 +756,9 @@ export class Controller {
     const { phase, contested } = this.machine;
     const v = this.boostedVideo;
     let tabPhase: TabStatus['phase'] = 'inactive';
-    if (isBoostedPhase(phase)) {
+    if (this.waitingForSkip && this.settings.enabled) {
+      tabPhase = 'skip';
+    } else if (isBoostedPhase(phase)) {
       tabPhase = contested ? 'contested' : 'boosting';
     } else if (
       this.settings.enabled &&

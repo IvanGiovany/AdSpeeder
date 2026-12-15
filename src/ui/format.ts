@@ -17,6 +17,7 @@ export function formatStatus(status: TabStatus | null): string {
   if (status.phase === 'inactive') return 'Paused on this page';
   if (status.phase === 'watching') return 'Watching for ads';
   if (status.phase === 'contested') return 'Player controls speed · ad muted';
+  if (status.phase === 'skip') return 'Ad finished · press Skip on the player';
   const pod = status.pod ? ` ${String(status.pod.index)} of ${String(status.pod.total)}` : '';
   return status.rate === null
     ? `Muting ad${pod}`

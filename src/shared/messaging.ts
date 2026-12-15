@@ -2,7 +2,7 @@ import { browser, type Browser } from './browser';
 import type { PlatformId, Settings, SettingsPatch } from './settings';
 import type { StatsBatch, StatsSummary } from './stats';
 
-export type TabPhase = 'watching' | 'boosting' | 'contested' | 'inactive';
+export type TabPhase = 'watching' | 'boosting' | 'contested' | 'skip' | 'inactive';
 
 /** What a content script reports about its tab; drives the badge and popup status line. */
 export interface TabStatus {

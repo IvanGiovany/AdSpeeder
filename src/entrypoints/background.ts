@@ -14,7 +14,8 @@ const BADGE_COLOR = '#2f7a22';
 
 const log = createLogger('background');
 
-function badgeText(status: TabStatus): string {
+export function badgeText(status: TabStatus): string {
+  if (status.phase === 'skip') return 'SKIP';
   const showsRate = status.phase === 'boosting' || status.phase === 'contested';
   return showsRate && status.rate !== null ? `${String(status.rate)}x` : '';
 }
