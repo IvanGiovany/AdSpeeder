@@ -68,7 +68,10 @@ export default defineConfig({
     },
     host_permissions: hostPermissions,
     optional_host_permissions: optionalHostPermissions,
-    web_accessible_resources: [{ resources: [BRIDGE_FILE], matches: youtubeMatches }],
+    // P2: only Safari injects the bridge via <script src>, so only Safari exposes the file.
+    ...(browser === 'safari' && {
+      web_accessible_resources: [{ resources: [BRIDGE_FILE], matches: youtubeMatches }],
+    }),
     ...(browser === 'firefox' && {
       browser_specific_settings: {
         gecko: {

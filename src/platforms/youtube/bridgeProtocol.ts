@@ -1,6 +1,15 @@
 /** postMessage schema between the isolated content script and the MAIN-world bridge (§2.3). */
 export const BRIDGE_NS = 'adspeeder';
 
+/**
+ * P2: only Safari lacks MAIN-world content scripts and needs the `<script src>` fallback, the
+ * web-accessible bridge file and the ready attribute. Other builds leave none of them in the
+ * page, so there is less for a page to fingerprint.
+ */
+// Read defensively: Playwright imports this module outside Vite, where import.meta.env is absent.
+export const NEEDS_SCRIPT_FALLBACK =
+  (import.meta as { env?: { BROWSER?: string } }).env?.BROWSER === 'safari';
+
 /** Set on document.documentElement by the MAIN-world script once it is running (§4.2). */
 export const BRIDGE_READY_ATTR = 'data-adspeeder-bridge';
 

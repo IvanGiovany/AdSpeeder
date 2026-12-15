@@ -2,7 +2,7 @@
  * @vitest-environment-options {"url": "https://www.youtube.com/watch?v=abc"}
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import bridgeScript from '../../../src/entrypoints/youtube-bridge';
+import bridgeScript, { installBridge } from '../../../src/entrypoints/youtube-bridge';
 import {
   BRIDGE_NS,
   BRIDGE_READY_ATTR,
@@ -93,7 +93,7 @@ describe('MAIN-world bridge script', () => {
       getAdState: () => 1,
     });
     document.body.append(player);
-    main();
+    installBridge(true); // Safari: announces itself for the fallback check
     expect(document.documentElement.hasAttribute(BRIDGE_READY_ATTR)).toBe(true);
     const nonce = createNonce();
     await expect(probe(nonce)).resolves.toMatchObject({
@@ -118,6 +118,11 @@ describe('MAIN-world bridge script', () => {
       adHint: null,
       live: null,
     });
+  });
+
+  it('leaves no attribute in the page outside the Safari build (P2)', () => {
+    main();
+    expect(document.documentElement.hasAttribute(BRIDGE_READY_ATTR)).toBe(false);
   });
 
   it('does not install twice', () => {

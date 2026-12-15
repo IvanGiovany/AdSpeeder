@@ -125,11 +125,28 @@ export const test = base.extend<{ context: BrowserContext; blocked: string[] }>(
 
 export { expect } from '@playwright/test';
 
-/** Opens a scenario and waits until the extension's MAIN-world bridge has announced itself. */
+/**
+ * Opens a scenario and waits until the extension's MAIN-world bridge answers a probe. (It no
+ * longer marks the page outside Safari (P2), so the test asks it instead.)
+ */
 export async function openScenario(context: BrowserContext, scenario: string): Promise<Page> {
   const page = await context.newPage();
   await page.goto(`https://www.youtube.com/watch?v=${scenario}`);
-  await page.waitForFunction(() => document.documentElement.hasAttribute('data-adspeeder-bridge'));
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const nonce = 'e2e-ready';
+        const onMessage = (event: MessageEvent<{ type?: string; nonce?: string }>) => {
+          if (event.data.type === 'probe-result' && event.data.nonce === nonce) resolve(true);
+        };
+        window.addEventListener('message', onMessage);
+        window.postMessage({ ns: 'adspeeder', type: 'probe', nonce }, location.origin);
+        setTimeout(() => {
+          window.removeEventListener('message', onMessage);
+          resolve(false);
+        }, 200);
+      }),
+  );
   // Give the isolated content script time to read settings and bind the player.
   await page.waitForTimeout(300);
   return page;

@@ -3,6 +3,7 @@ import {
   BRIDGE_NS,
   BRIDGE_READY_ATTR,
   isBridgeProbe,
+  NEEDS_SCRIPT_FALLBACK,
   type BridgeProbeResult,
 } from '../platforms/youtube/bridgeProtocol';
 import { SELECTORS } from '../platforms/youtube/selectors';
@@ -46,9 +47,17 @@ function readPlayer(): Pick<BridgeProbeResult, 'videoId' | 'adHint' | 'live'> {
  * fallback (D1). It polls nothing: it answers probes from the isolated script.
  */
 export default defineUnlistedScript(() => {
+  installBridge(NEEDS_SCRIPT_FALLBACK);
+});
+
+/**
+ * @param announce set the ready attribute so the isolated script skips its `<script src>`
+ * fallback. Only Safari has that fallback (P2), so other builds leave no attribute behind.
+ */
+export function installBridge(announce: boolean): void {
   const root = document.documentElement;
   if (root.hasAttribute(BRIDGE_READY_ATTR)) return; // already running (MAIN + fallback)
-  root.setAttribute(BRIDGE_READY_ATTR, '');
+  if (announce) root.setAttribute(BRIDGE_READY_ATTR, '');
   window.addEventListener('message', (event) => {
     if (!isBridgeProbe(event)) return;
     const result: BridgeProbeResult = {
@@ -59,4 +68,4 @@ export default defineUnlistedScript(() => {
     };
     window.postMessage(result, location.origin);
   });
-});
+}

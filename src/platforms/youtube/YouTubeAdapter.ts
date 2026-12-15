@@ -19,6 +19,7 @@ import {
   BRIDGE_READY_ATTR,
   createNonce,
   isValidBridgeMessage,
+  NEEDS_SCRIPT_FALLBACK,
   type BridgeProbe,
 } from './bridgeProtocol';
 import { ROOT_CLASSES, SELECTORS, SELECTORS_VERSION, type YouTubeSelectors } from './selectors';
@@ -122,6 +123,11 @@ export class YouTubeAdapter extends BaseAdapter {
   readonly id = 'youtube';
   readonly displayName = 'YouTube';
 
+  /** @param scriptFallback inject the bridge via `<script src>` if MAIN world is missing (P2). */
+  constructor(private readonly scriptFallback = NEEDS_SCRIPT_FALLBACK) {
+    super();
+  }
+
   private root: Element | null = null;
   private rootBinding: AbortController | null = null;
   private adModule: Element | null = null;
@@ -200,7 +206,7 @@ export class YouTubeAdapter extends BaseAdapter {
       },
       { signal },
     );
-    this.scheduleBridgeFallback(signal);
+    if (this.scriptFallback) this.scheduleBridgeFallback(signal);
 
     this.ensureRoot();
     if (!this.root) {

@@ -35,8 +35,8 @@ interface Started {
 
 const started: Started[] = [];
 
-async function start(): Promise<Started> {
-  const adapter = new CountingAdapter();
+async function start(scriptFallback = false): Promise<Started> {
+  const adapter = new CountingAdapter(scriptFallback);
   const lifetime = new AbortController();
   await adapter.init({ settings: defaultSettings(), log: silentLogger(), signal: lifetime.signal });
   const snapshots: AdStateSnapshot[] = [];
@@ -415,7 +415,7 @@ describe('MAIN-world bridge (Y4)', () => {
   it('injects the bridge via <script src> after 1 s only if it never announced itself', async () => {
     vi.useFakeTimers();
     loadFixture('youtube-ad-pod');
-    await start();
+    await start(true); // the Safari build (P2)
     const injected: string[] = [];
     new MutationObserver((records) => {
       for (const node of records.flatMap((r) => [...r.addedNodes])) {
@@ -430,11 +430,19 @@ describe('MAIN-world bridge (Y4)', () => {
     expect(document.querySelectorAll('script')).toHaveLength(0);
   });
 
+  it('never injects outside the Safari build (P2)', async () => {
+    vi.useFakeTimers();
+    loadFixture('youtube-ad-pod');
+    await start(false);
+    vi.advanceTimersByTime(BRIDGE_FALLBACK_MS * 2);
+    expect(document.querySelectorAll('script')).toHaveLength(0);
+  });
+
   it('does not inject when the MAIN-world script is running', async () => {
     vi.useFakeTimers();
     loadFixture('youtube-ad-pod');
     document.documentElement.setAttribute(BRIDGE_READY_ATTR, '');
-    await start();
+    await start(true);
     vi.advanceTimersByTime(BRIDGE_FALLBACK_MS);
     expect(document.querySelectorAll('script')).toHaveLength(0);
   });
