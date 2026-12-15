@@ -3,10 +3,10 @@ import { platformForHost } from '../../shared/hosts';
 import { sendMessage, sendTabMessage, type TabStatus } from '../../shared/messaging';
 import {
   getSettings,
-  setSettings,
   subscribeSettings,
   SPEED_OPTIONS,
   type Settings,
+  type SettingsPatch,
 } from '../../shared/settings';
 import {
   preserveControlFocus,
@@ -33,8 +33,8 @@ function render() {
   const restoreFocus = preserveControlFocus();
   controlsLifetime.abort();
   controlsLifetime = new AbortController();
-  const change = (patch: Parameters<typeof setSettings>[0]) => {
-    void setSettings(patch).catch(showError);
+  const change = (patch: SettingsPatch) => {
+    void sendMessage({ type: 'set-settings', patch }).catch(showError);
   };
   const life = controlsLifetime.signal;
   controls.replaceChildren(

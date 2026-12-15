@@ -1,5 +1,5 @@
 import { browser, type Browser } from './browser';
-import type { PlatformId } from './settings';
+import type { PlatformId, Settings, SettingsPatch } from './settings';
 import type { StatsBatch, StatsSummary } from './stats';
 
 export type TabPhase = 'watching' | 'boosting' | 'contested' | 'inactive';
@@ -29,6 +29,10 @@ export interface MessageMap {
   'tab-status': { payload: { status: TabStatus }; response: undefined };
   /** content → background: add a stats batch (§3.7). */
   'stats-batch': { payload: { batch: StatsBatch }; response: undefined };
+  /** popup/options → background: apply a settings patch in the one write queue (P3). */
+  'set-settings': { payload: { patch: SettingsPatch }; response: Settings };
+  /** popup/options → background: restore default settings in the same queue. */
+  'reset-settings': { payload: object; response: Settings };
   /** popup/options → background: today's and all-time stats (D6). */
   'get-stats': { payload: object; response: StatsSummary };
 }
@@ -42,6 +46,8 @@ export const MESSAGE_TYPES: readonly MessageType[] = [
   'get-status',
   'get-debug',
   'reset-stats',
+  'set-settings',
+  'reset-settings',
 ];
 
 export type Message<T extends MessageType = MessageType> = {

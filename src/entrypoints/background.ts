@@ -2,7 +2,12 @@ import { defineBackground } from 'wxt/utils/define-background';
 import { browser } from '../shared/browser';
 import { createLogger } from '../shared/logger';
 import { onMessage, type TabStatus } from '../shared/messaging';
-import { defaultSettings, migrateStoredSettings, STORAGE_KEY } from '../shared/settings';
+import {
+  installDefaultSettings,
+  migrateStoredSettings,
+  resetSettings,
+  setSettings,
+} from '../shared/settings';
 import { getStatsSummary, recordStatsBatch, resetStats } from '../shared/stats';
 
 const BADGE_COLOR = '#2f7a22';
@@ -21,7 +26,7 @@ export default defineBackground({
     browser.runtime.onInstalled.addListener(({ reason }) => {
       const task =
         reason === 'install'
-          ? browser.storage.local.set({ [STORAGE_KEY]: defaultSettings() })
+          ? installDefaultSettings()
           : reason === 'update'
             ? migrateStoredSettings()
             : Promise.resolve();
@@ -46,6 +51,8 @@ export default defineBackground({
         return undefined;
       },
       'get-stats': () => getStatsSummary(),
+      'set-settings': ({ patch }) => setSettings(patch),
+      'reset-settings': () => resetSettings(),
     });
   },
 });

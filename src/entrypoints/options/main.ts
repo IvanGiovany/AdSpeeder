@@ -2,8 +2,6 @@ import { browser } from '../../shared/browser';
 import { sendMessage, sendTabMessage, type DebugEvent } from '../../shared/messaging';
 import {
   getSettings,
-  setSettings,
-  resetSettings,
   subscribeSettings,
   PLATFORM_IDS,
   PROMO_KINDS,
@@ -33,7 +31,7 @@ const saved = () => {
   if (el) el.textContent = 'Saved';
 };
 function change(patch: SettingsPatch) {
-  void setSettings(patch).then(saved).catch(showError);
+  void sendMessage({ type: 'set-settings', patch }).then(saved).catch(showError);
 }
 function render(s: Settings) {
   const restoreFocus = preserveControlFocus();
@@ -134,7 +132,7 @@ const actions: Record<string, () => Promise<unknown>> = {
     saved();
   },
   'reset-settings': async () => {
-    await resetSettings();
+    await sendMessage({ type: 'reset-settings' });
     saved();
   },
   export: async () => {

@@ -123,6 +123,19 @@ describe('get / set / subscribe', () => {
     expect(current).toEqual(defaultSettings());
   });
 
+  it('setSettings() keeps both of two concurrent patches (P3)', async () => {
+    await Promise.all([
+      setSettings({ speed: 4 }),
+      setSettings({ mute: false }),
+      setSettings({ platforms: { netflix: true } }),
+    ]);
+    expect(await getSettings()).toMatchObject({
+      speed: 4,
+      mute: false,
+      platforms: { youtube: true, netflix: true },
+    });
+  });
+
   it('resetSettings() restores defaults', async () => {
     await setSettings({ enabled: false, debug: true });
     await expect(resetSettings()).resolves.toEqual(defaultSettings());
