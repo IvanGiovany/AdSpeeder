@@ -8,6 +8,12 @@ export interface MediaSnapshot {
   takenAt: number;
 }
 
+/**
+ * P6: a marker older than this cannot belong to a live boost (segments are capped at 90 s /
+ * 300 s), so it is dropped instead of being trusted as the user's state.
+ */
+export const MAX_MARKER_AGE_MS = 10 * 60_000;
+
 /** Crash marker attribute (`v.dataset.adspeederBoosted`) for orphan recovery (§3.6). */
 export const BOOST_MARKER_ATTR = 'data-adspeeder-boosted';
 
@@ -28,8 +34,8 @@ export function captureSnapshot(v: HTMLVideoElement, takenAt = Date.now()): Medi
 const isPositive = (n: unknown): n is number =>
   typeof n === 'number' && Number.isFinite(n) && n > 0;
 
-/** Parses a crash marker; returns null for missing or malformed markers. */
-export function parseMarker(raw: string | undefined): MediaSnapshot | null {
+/** Parses a crash marker; returns null for missing, malformed or stale markers. */
+export function parseMarker(raw: string | undefined, now = Date.now()): MediaSnapshot | null {
   if (raw === undefined) return null;
   let value: unknown;
   try {
@@ -46,7 +52,8 @@ export function parseMarker(raw: string | undefined): MediaSnapshot | null {
     typeof s.volume !== 'number' ||
     !(s.volume >= 0 && s.volume <= 1) ||
     typeof s.preservesPitch !== 'boolean' ||
-    typeof s.takenAt !== 'number'
+    typeof s.takenAt !== 'number' ||
+    !(now - s.takenAt <= MAX_MARKER_AGE_MS)
   ) {
     return null;
   }

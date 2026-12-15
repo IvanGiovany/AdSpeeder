@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BOOST_MARKER_ATTR,
   captureSnapshot,
+  MAX_MARKER_AGE_MS,
   parseMarker,
   SnapshotStore,
   type MediaSnapshot,
@@ -14,7 +15,8 @@ const snapshot: MediaSnapshot = {
   muted: false,
   volume: 0.4,
   preservesPitch: true,
-  takenAt: 123,
+  // Recent: markers older than MAX_MARKER_AGE_MS are stale (P6).
+  takenAt: Date.now(),
 };
 
 describe('captureSnapshot', () => {
@@ -55,6 +57,12 @@ describe('parseMarker', () => {
     JSON.stringify({ ...snapshot, takenAt: undefined }),
   ])('rejects %j', (raw) => {
     expect(parseMarker(raw)).toBeNull();
+  });
+
+  it('rejects a stale marker, and accepts one just inside the limit (P6)', () => {
+    const raw = JSON.stringify(snapshot);
+    expect(parseMarker(raw, snapshot.takenAt + MAX_MARKER_AGE_MS)).toEqual(snapshot);
+    expect(parseMarker(raw, snapshot.takenAt + MAX_MARKER_AGE_MS + 1)).toBeNull();
   });
 });
 

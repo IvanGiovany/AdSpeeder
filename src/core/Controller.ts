@@ -482,6 +482,12 @@ export class Controller {
       'ratechange',
       () => {
         if (!isBoosted()) return;
+        // P6: in the gap between pod ads the rate is already the user's; a change they make
+        // now is theirs to keep, so the final restore and the next ad leave it alone.
+        if (this.machine.phase === 'EXIT_PENDING') {
+          if (this.isRecentUserInput()) this.onUserRateOverride(v);
+          return;
+        }
         const target = this.engine.appliedRate(v);
         if (target === null || sameRate(v.playbackRate, target)) return;
         if (this.isRecentUserInput()) {

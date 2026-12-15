@@ -1235,3 +1235,26 @@ describe('detection health warning', () => {
     expect(h.statuses.at(-1)?.health).toBeNull();
   });
 });
+
+describe('P6: a user speed change between pod ads is kept', () => {
+  it('keeps the rate the user picks during EXIT_PENDING, through the next ad and the restore', async () => {
+    const h = await setup();
+    h.adapter.emit(adSnapshot({ pod: { index: 1, total: 2 } }));
+    h.adapter.emit(flickerSnapshot());
+    expect(phase(h)).toBe('EXIT_PENDING');
+    userInput();
+    h.video.siteSetsRate(2);
+    await flushMicrotasks();
+
+    h.adapter.emit(adSnapshot({ pod: { index: 2, total: 2 } }));
+    expect(phase(h)).toBe('BOOSTING');
+    expect(h.video.playbackRate).toBe(2);
+    expect(h.video.muted).toBe(true);
+
+    h.adapter.emit(IDLE_SNAPSHOT);
+    vi.advanceTimersByTime(1_000);
+    expect(phase(h)).toBe('IDLE');
+    expect(h.video.playbackRate).toBe(2);
+    expect(h.video.muted).toBe(false);
+  });
+});
