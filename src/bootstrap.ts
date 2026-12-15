@@ -1,7 +1,7 @@
 import { onMessage, sendMessage, type TabStatus, type DebugEvent } from './shared/messaging';
 import { Controller } from './core/Controller';
 import { def } from './platforms/registry';
-import { createLogger } from './shared/logger';
+import { createLogger, formatLogArg } from './shared/logger';
 import { getSettings, subscribeSettings, type PlatformId } from './shared/settings';
 
 /**
@@ -25,7 +25,7 @@ export async function bootstrap(id: PlatformId, ctx: { signal: AbortSignal }): P
         at: Date.now(),
         scope: id,
         level,
-        message: args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '),
+        message: args.map(formatLogArg).join(' '),
       });
       if (events.length > 50) events.shift();
     },

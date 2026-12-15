@@ -180,6 +180,8 @@ async function refresh() {
     }
   }
 }
+/** P8: often enough for a live status line, without keeping the background awake. */
+const REFRESH_MS = 1500;
 async function start() {
   settings = await getSettings();
   render();
@@ -194,7 +196,7 @@ async function start() {
   await refresh();
   const timer = setInterval(() => {
     void refresh().catch(showError);
-  }, 500);
+  }, REFRESH_MS);
   signal.addEventListener(
     'abort',
     () => {
