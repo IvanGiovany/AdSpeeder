@@ -14,6 +14,9 @@ export const SPEED_OPTIONS = [2, 4, 8, 16] as const;
 export type Speed = (typeof SPEED_OPTIONS)[number];
 
 export const SCHEMA_VERSION = 1;
+
+/** Manifest command id of the panic shortcut (on/off). */
+export const TOGGLE_COMMAND = 'toggle-enabled';
 export const STORAGE_KEY = 'settings';
 
 export interface Settings {
@@ -162,6 +165,16 @@ export function setSettings(patch: SettingsPatch): Promise<Settings> {
 export function resetSettings(): Promise<Settings> {
   return serialized(async () => {
     const next = defaultSettings();
+    await browser.storage.local.set({ [STORAGE_KEY]: next });
+    return next;
+  });
+}
+
+/** Panic shortcut: flips `enabled` inside the write queue, so it can't race other writes. */
+export function toggleEnabled(): Promise<Settings> {
+  return serialized(async () => {
+    const current = await getSettings();
+    const next = applyPatch(current, { enabled: !current.enabled });
     await browser.storage.local.set({ [STORAGE_KEY]: next });
     return next;
   });

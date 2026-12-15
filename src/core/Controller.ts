@@ -8,7 +8,7 @@ import {
 import { browser } from '../shared/browser';
 import { childController } from '../shared/dom';
 import type { Logger } from '../shared/logger';
-import { sendMessage, type TabStatus } from '../shared/messaging';
+import { sendMessage, type HealthIssue, type TabStatus } from '../shared/messaging';
 import type { Settings } from '../shared/settings';
 import type { StatsBatch } from '../shared/stats';
 import {
@@ -119,6 +119,8 @@ export class Controller {
    * plays boosted. Only used when the adapter implements isAdMediaConfirmed().
    */
   private awaitingAdConfirm = false;
+  /** Detection health warning: shown in the popup until it no longer applies. */
+  private health: HealthIssue | null = null;
   /** D35: the adapter reported the player waiting on its Skip button. */
   private waitingForSkip = false;
   private driftStreak = 0;
@@ -369,6 +371,8 @@ export class Controller {
 
   private onNavigation(url: URL): void {
     this.forceRestore('navigation');
+    // A missed ad end belongs to the page it happened on.
+    if (this.health === 'detection-lost') this.health = null;
     this.closePage();
     this.pageIsWatch = this.adapter.isWatchContext(url);
     this.suppressed = false;
@@ -692,7 +696,9 @@ export class Controller {
       limitMs: this.capLimit(mode),
     });
     this.suppressed = true;
+    this.health = 'detection-lost';
     this.forceRestore(mode === 'boosted' ? 'max-boosted' : 'max-muted-only');
+    this.report();
   }
 
   private armGuard(): void {
@@ -734,6 +740,9 @@ export class Controller {
     if (this.driftStreak === SELECTOR_DRIFT_PAGES) {
       this.log.warn('selector-drift', this.diagnostics());
     }
+    // The warning stays while pages keep drifting; a page on the primary selectors clears it.
+    if (this.driftStreak >= SELECTOR_DRIFT_PAGES) this.health = 'selector-drift';
+    else if (this.health === 'selector-drift') this.health = null;
   }
 
   private checkOrphan(): void {
@@ -775,6 +784,8 @@ export class Controller {
       phase: tabPhase,
       rate: v && isBoostedPhase(phase) ? this.engine.appliedRate(v) : null,
       pod: isBoostedPhase(phase) ? (this.latest?.pod ?? null) : null,
+      health: this.health,
+      diagnostics: this.adapter.getDiagnostics?.() ?? null,
     });
   }
 

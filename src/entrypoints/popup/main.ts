@@ -1,5 +1,6 @@
 import { browser } from '../../shared/browser';
 import { platformForHost } from '../../shared/hosts';
+import { browserLabel, buildReportUrl, healthMessage } from '../../shared/report';
 import { sendMessage, sendTabMessage, type TabStatus } from '../../shared/messaging';
 import {
   getSettings,
@@ -99,6 +100,18 @@ grant?.addEventListener(
   },
   { signal },
 );
+document.getElementById('report')?.addEventListener(
+  'click',
+  () => {
+    const url = buildReportUrl({
+      version: browser.runtime.getManifest().version,
+      browser: browserLabel(navigator.userAgent),
+      status,
+    });
+    void browser.tabs.create({ url }).catch(showError);
+  },
+  { signal },
+);
 async function refresh() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   let next: TabStatus | null = null;
@@ -138,6 +151,12 @@ async function refresh() {
         ? 'Access needed · grant access or enable this site in Safari settings'
         : formatStatus(status);
   if (grant) grant.hidden = access;
+  const health = document.getElementById('health');
+  if (health) {
+    const issue = settings.enabled ? (status?.health ?? null) : null;
+    health.hidden = issue === null;
+    health.textContent = issue ? healthMessage(issue) : '';
+  }
   const stats = await sendMessage({ type: 'get-stats' });
   const target = document.getElementById('stats');
   if (target) {

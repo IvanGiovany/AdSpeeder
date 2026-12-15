@@ -176,3 +176,12 @@ describe('get / set / subscribe', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+describe('panic shortcut', () => {
+  it('toggleEnabled() flips enabled and keeps everything else', async () => {
+    const { toggleEnabled } = await import('../../src/shared/settings');
+    await setSettings({ speed: 8 });
+    await expect(toggleEnabled()).resolves.toMatchObject({ enabled: false, speed: 8 });
+    await expect(toggleEnabled()).resolves.toMatchObject({ enabled: true, speed: 8 });
+  });
+});

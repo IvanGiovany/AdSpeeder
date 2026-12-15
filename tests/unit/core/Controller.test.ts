@@ -1205,3 +1205,33 @@ describe('D35: content is never boosted, and the Skip wait gives state back', ()
     expect(h.statuses.at(-1)?.phase).toBe('watching');
   });
 });
+
+describe('detection health warning', () => {
+  it('reports detection-lost after a cap, and clears it on the next page', async () => {
+    const h = await setup();
+    h.adapter.emit(adSnapshot());
+    vi.advanceTimersByTime(MAX_BOOSTED_MS);
+    expect(h.statuses.at(-1)?.health).toBe('detection-lost');
+    h.adapter.navigate('https://www.youtube.com/watch?v=next');
+    expect(h.statuses.at(-1)?.health).toBeNull();
+  });
+
+  it('reports selector-drift after enough drifting pages, and clears it on a healthy one', async () => {
+    let index = 1;
+    const h = await setup({
+      configure: (a) => {
+        a.getDiagnostics = () => ({ selectorsVersion: 'v', chainIndices: { playerRoot: index } });
+      },
+    });
+    for (let i = 0; i < SELECTOR_DRIFT_PAGES; i++)
+      h.adapter.navigate(`https://x.test/watch?v=${String(i)}`);
+    expect(h.statuses.at(-1)?.health).toBe('selector-drift');
+    expect(h.statuses.at(-1)?.diagnostics).toEqual({
+      selectorsVersion: 'v',
+      chainIndices: { playerRoot: 1 },
+    });
+    index = 0;
+    h.adapter.navigate('https://x.test/watch?v=healthy');
+    expect(h.statuses.at(-1)?.health).toBeNull();
+  });
+});

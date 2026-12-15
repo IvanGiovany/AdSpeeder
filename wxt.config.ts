@@ -1,5 +1,6 @@
 import { defineConfig } from 'wxt';
 import { ADAPTERS, def } from './src/platforms/registry';
+import { TOGGLE_COMMAND } from './src/shared/settings';
 
 // §4.1: one file serves both the MAIN-world content script and the <script src> fallback
 // (§4.2), so it is built once at the root by src/entrypoints/youtube-bridge.ts.
@@ -50,6 +51,14 @@ export default defineConfig({
     icons: { 16: 'icons/16.png', 32: 'icons/32.png', 48: 'icons/48.png', 128: 'icons/128.png' },
     action: { default_icon: { 16: 'icons/16.png', 32: 'icons/32.png' } },
     permissions: ['storage'],
+    // Panic shortcut: turns AdSpeeder off (restoring any ad in progress) or back on.
+    // Users can change it at chrome://extensions/shortcuts or about:addons.
+    commands: {
+      [TOGGLE_COMMAND]: {
+        suggested_key: { default: 'Alt+Shift+A' },
+        description: 'Turn AdSpeeder on or off',
+      },
+    },
     host_permissions: hostPermissions,
     web_accessible_resources: [{ resources: [BRIDGE_FILE], matches: youtubeMatches }],
     ...(browser === 'firefox' && {

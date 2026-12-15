@@ -7,6 +7,8 @@ import {
   migrateStoredSettings,
   resetSettings,
   setSettings,
+  TOGGLE_COMMAND,
+  toggleEnabled,
 } from '../shared/settings';
 import { getStatsSummary, recordStatsBatch, resetStats } from '../shared/stats';
 
@@ -37,6 +39,18 @@ export default defineBackground({
     });
 
     void browser.action.setBadgeBackgroundColor({ color: BADGE_COLOR });
+
+    browser.commands.onCommand.addListener((command) => {
+      if (command !== TOGGLE_COMMAND) return;
+      toggleEnabled().then(
+        (next) => {
+          log.info(`panic shortcut: AdSpeeder ${next.enabled ? 'on' : 'off'}`);
+        },
+        (error: unknown) => {
+          log.error('panic shortcut failed', error);
+        },
+      );
+    });
 
     onMessage({
       'tab-status': async ({ status }, sender) => {

@@ -41,6 +41,14 @@ main {
 .slot-sub {
   font-size: 12px;
 }
-.settings-link {
-  width: 100%;
+.row {
+  display: flex;
+  gap: 8px;
+}
+.row > * {
+  flex: 1;
+}
+.health {
+  color: var(--gold);
+  font-weight: 600;
 }

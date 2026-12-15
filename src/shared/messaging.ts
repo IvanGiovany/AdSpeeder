@@ -4,6 +4,19 @@ import type { StatsBatch, StatsSummary } from './stats';
 
 export type TabPhase = 'watching' | 'boosting' | 'contested' | 'skip' | 'inactive';
 
+/**
+ * Detection health problems shown in the popup (detection health warning):
+ * `selector-drift`: several watch pages in a row matched only fallback selectors.
+ * `detection-lost`: an ad segment hit its time cap, so detection likely missed the ad's end.
+ */
+export type HealthIssue = 'selector-drift' | 'detection-lost';
+
+/** Selector diagnostics carried in reports (no URLs, video ids or personal data). */
+export interface StatusDiagnostics {
+  selectorsVersion: string;
+  chainIndices: Record<string, number>;
+}
+
 /** What a content script reports about its tab; drives the badge and popup status line. */
 export interface TabStatus {
   platform: PlatformId;
@@ -12,6 +25,9 @@ export interface TabStatus {
   rate: number | null;
   maxRate?: number | null;
   pod: { index: number; total: number } | null;
+  /** The current detection health problem on this page, if any. */
+  health?: HealthIssue | null;
+  diagnostics?: StatusDiagnostics | null;
 }
 
 /** Every runtime message: its payload (besides `type`) and the handler's response. */
