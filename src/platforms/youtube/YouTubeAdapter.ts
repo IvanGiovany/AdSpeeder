@@ -19,6 +19,7 @@ import {
   BRIDGE_READY_ATTR,
   createNonce,
   isValidBridgeMessage,
+  NEEDS_SCRIPT_FALLBACK,
   type BridgeProbe,
 } from './bridgeProtocol';
 import { ROOT_CLASSES, SELECTORS, SELECTORS_VERSION, type YouTubeSelectors } from './selectors';
@@ -38,6 +39,8 @@ const PROBE_THROTTLE_MS = 250;
 const SHORT_DURATION_RATIO = 0.5;
 /** The content src is learned only once playback is clearly content, not a loading pre-roll. */
 const CONTENT_MIN_TIME_S = 1;
+/** D35: media within this much of its end counts as played through. */
+const AT_END_S = 0.3;
 
 /**
  * §2.3 pod parsing: locale-agnostic, first two numbers of the badge text, accepted only when
@@ -83,6 +86,7 @@ interface AdUi {
   overlay: boolean;
   pod: PodInfo | null;
   skippable: boolean;
+  skipButton: HTMLElement | null;
   countdown: number | null;
 }
 
@@ -91,8 +95,16 @@ const NO_AD_UI: AdUi = {
   overlay: false,
   pod: null,
   skippable: false,
+  skipButton: null,
   countdown: null,
 };
+
+/** True when `v` has played to (or within AT_END_S of) the end of its media. */
+function atMediaEnd(v: HTMLVideoElement): boolean {
+  if (v.ended) return true;
+  const d = v.duration;
+  return Number.isFinite(d) && d > 0 && v.currentTime >= d - AT_END_S;
+}
 
 interface Facts {
   y1: boolean;
@@ -102,12 +114,19 @@ interface Facts {
   srcChanged: boolean;
   idMismatch: boolean;
   anyAdSignal: boolean;
+  /** D35: ad markers up, the ad's media played out, and a Skip button showing. */
+  waitingForSkip: boolean;
 }
 
 /** YouTube: five independent signal families Y1–Y5 (§2.3), reported raw (D8). */
 export class YouTubeAdapter extends BaseAdapter {
   readonly id = 'youtube';
   readonly displayName = 'YouTube';
+
+  /** @param scriptFallback inject the bridge via `<script src>` if MAIN world is missing (P2). */
+  constructor(private readonly scriptFallback = NEEDS_SCRIPT_FALLBACK) {
+    super();
+  }
 
   private root: Element | null = null;
   private rootBinding: AbortController | null = null;
@@ -125,6 +144,8 @@ export class YouTubeAdapter extends BaseAdapter {
   private facts: Facts | null = null;
   /** What this ad segment has shown so far, for the SSAI rules. */
   private segment: { y1Seen: boolean; overlaySeen: boolean; bridgeAnswered: boolean } | null = null;
+  /** D35: the Skip button already helped (focused / pressed once) this wait. */
+  private skipHelped: HTMLElement | null = null;
 
   isWatchContext(url: URL): boolean {
     return isYouTubeWatchUrl(url);
@@ -185,7 +206,7 @@ export class YouTubeAdapter extends BaseAdapter {
       },
       { signal },
     );
-    this.scheduleBridgeFallback(signal);
+    if (this.scriptFallback) this.scheduleBridgeFallback(signal);
 
     this.ensureRoot();
     if (!this.root) {
@@ -229,7 +250,16 @@ export class YouTubeAdapter extends BaseAdapter {
     this.videoBinding = binding;
     const opts = { signal: binding.signal };
     // Y5 media corroboration (§2.3).
-    for (const type of ['loadstart', 'loadedmetadata', 'durationchange', 'emptied']) {
+    // `ended` / `pause` / `seeked` also feed D35's waiting-for-Skip check.
+    for (const type of [
+      'loadstart',
+      'loadedmetadata',
+      'durationchange',
+      'emptied',
+      'ended',
+      'pause',
+      'seeked',
+    ]) {
       video.addEventListener(
         type,
         () => {
@@ -258,6 +288,8 @@ export class YouTubeAdapter extends BaseAdapter {
     const anyAdSignal = y1 || y2 || ui.visible || y4;
 
     const v = this.getVideoElement();
+    const waitingForSkip = (y1 || y2) && ui.skipButton !== null && v !== null && atMediaEnd(v);
+    this.helpSkip(waitingForSkip ? ui.skipButton : null);
     const src = v ? mediaSrc(v) : '';
     const srcChanged =
       anyAdSignal && this.contentSrc !== null && src !== '' && src !== this.contentSrc;
@@ -277,6 +309,7 @@ export class YouTubeAdapter extends BaseAdapter {
       srcChanged,
       idMismatch,
       anyAdSignal,
+      waitingForSkip,
     };
     const signal = (source: string, active: boolean, weight: number): AdSignal => ({
       source,
@@ -311,6 +344,17 @@ export class YouTubeAdapter extends BaseAdapter {
       this.segment = null;
       return snapshot;
     }
+    // D35: nothing left to speed up; the player waits for a real click on Skip. Report the ad
+    // as over so the user's speed and sound come back while they press it.
+    if (f.waitingForSkip) {
+      return {
+        active: false,
+        kind: null,
+        confidence: 0,
+        reasons: ['yt.waiting-for-skip'],
+        waitingForSkip: true,
+      };
+    }
     const segment = (this.segment ??= {
       y1Seen: false,
       overlaySeen: false,
@@ -328,6 +372,39 @@ export class YouTubeAdapter extends BaseAdapter {
       return { active: false, kind: null, confidence: 0, reasons: ['yt.ssai.exit'], ssaiSuspected };
     }
     return { ...snapshot, ssaiSuspected };
+  }
+
+  /**
+   * D35: the media this player holds is an ad, by evidence re-read now: the ad UI is showing,
+   * or the player API says so (ad state, or a video id other than the page's).
+   */
+  isAdMediaConfirmed(): boolean {
+    return this.readAdUi().visible || this.bridge?.adHint === true || this.bridgeIdMismatch();
+  }
+
+  /**
+   * D35: while the player waits on Skip, move keyboard focus to the button (one Enter press
+   * skips) when focus is not in a text field elsewhere, and press it once as a best effort.
+   * YouTube may ignore scripted clicks; the focus and the popup/badge hint still help.
+   */
+  private helpSkip(button: HTMLElement | null): void {
+    if (button === null) {
+      this.skipHelped = null;
+      return;
+    }
+    if (this.skipHelped === button) return;
+    this.skipHelped = button;
+    const target = button.matches('button') ? button : (button.querySelector('button') ?? button);
+    const active = document.activeElement;
+    const typing =
+      active instanceof Element && active.closest('input, textarea, [contenteditable]');
+    try {
+      if (!typing) target.focus({ preventScroll: true });
+      target.click();
+      this.ctx?.log.info('ad media ended; focused and pressed Skip');
+    } catch (error) {
+      this.ctx?.log.debug('skip help failed', error);
+    }
   }
 
   private ensureRoot(): void {
@@ -416,6 +493,8 @@ export class YouTubeAdapter extends BaseAdapter {
     const overlay = shown('adOverlay');
     const preview = shown('adPreview');
     const skip = shown('skipContainer');
+    const skipButton =
+      skip && (skip.matches('button') ? skip : skip.querySelector<HTMLElement>('button'));
     const badge = shown('adBadgeText');
     const countdown = shown('adCountdown');
     const visible = overlay !== null || preview !== null || skip !== null || badge !== null;
@@ -424,6 +503,7 @@ export class YouTubeAdapter extends BaseAdapter {
       overlay: overlay !== null,
       pod: parsePod(badge?.textContent),
       skippable: skip !== null,
+      skipButton: skipButton ?? null,
       countdown: visible ? parseCountdown(countdown?.textContent) : null,
     };
   }

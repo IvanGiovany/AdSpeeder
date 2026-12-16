@@ -132,6 +132,12 @@ export class FakeVideo {
     this.el.dispatchEvent(new Event('loadedmetadata'));
   }
 
+  /** A full source change: loadstart, the rate reset, then loadedmetadata (D35). */
+  loadNewSourceWithStart(): void {
+    this.el.dispatchEvent(new Event('loadstart'));
+    this.loadNewSource();
+  }
+
   setMuted(muted: boolean): void {
     this.el.muted = muted;
   }

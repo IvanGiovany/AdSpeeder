@@ -11,7 +11,10 @@ test('minimal settings UI: keyboard opt-in works in an existing Netflix tab, spe
   });
   const options = await context.newPage();
   await options.goto(new URL('/options.html', worker.url()).href);
-  const toggle = options.getByLabel('Netflix · Experimental');
+  const toggle = options.getByLabel('Netflix');
+  // D38: Netflix is on by default; turn it off first, then back on from the keyboard.
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
   await expect(toggle).not.toBeChecked();
   await toggle.focus();
   await options.keyboard.press('Space');
@@ -23,8 +26,8 @@ test('minimal settings UI: keyboard opt-in works in an existing Netflix tab, spe
     .toBe(16);
   await expect(toggle).toBeFocused();
   await options.reload();
-  await expect(options.getByLabel('Netflix · Experimental')).toBeChecked();
-  await options.getByLabel('Netflix · Experimental').uncheck();
+  await expect(options.getByLabel('Netflix')).toBeChecked();
+  await options.getByLabel('Netflix').uncheck();
   await expect
     .poll(
       () =>

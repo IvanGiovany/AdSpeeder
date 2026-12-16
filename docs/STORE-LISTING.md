@@ -13,8 +13,8 @@ your previous speed and mute state. Live streams use mute only.
 - See local daily and all-time statistics. No telemetry or account required.
 - Blocky pixel-art interface in light and dark, with keyboard controls and reduced-motion support.
 
-YouTube is supported. Netflix is **Experimental**, disabled by default, and its selectors
-are currently unverified. Do not claim Netflix compatibility until real-account validation.
+YouTube and Netflix are both supported and on by default (D38). Netflix selectors still need
+real-account validation before the listing claims Netflix compatibility.
 AdSpeeder does not block network requests, remove ads or click Skip. Platform changes can
 break detection. Review each store's current policies and platform terms before publishing.
 

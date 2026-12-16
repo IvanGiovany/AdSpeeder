@@ -37,3 +37,16 @@ describe('createLogger', () => {
     expect(sink.error).toHaveBeenCalledOnce();
   });
 });
+
+describe('formatLogArg (P8)', () => {
+  it('keeps error names and messages, and never throws', async () => {
+    const { formatLogArg } = await import('../../src/shared/logger');
+    expect(formatLogArg('text')).toBe('text');
+    expect(formatLogArg(new TypeError('boom'))).toBe('TypeError: boom');
+    expect(formatLogArg({ a: 1 })).toBe('{"a":1}');
+    expect(formatLogArg(undefined)).toBe('undefined');
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    expect(formatLogArg(circular)).toBe('[unserialisable value]');
+  });
+});

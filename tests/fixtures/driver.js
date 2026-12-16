@@ -30,7 +30,9 @@
   function adMarkup(index, total, countdown) {
     return (
       '<div class="ytp-ad-player-overlay-layout">' +
-      '<span class="ytp-ad-badge__text">Ad ' +
+      // Badge markup as captured live on 2026-12-15: a label plus a separate pod index.
+      '<span class="ytp-ad-badge__text--clean-player">Sponsored</span>' +
+      '<span class="ytp-ad-pod-index">' +
       index +
       ' of ' +
       total +

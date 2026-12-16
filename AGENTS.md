@@ -45,8 +45,9 @@ requests.
   extension unloads (adapter/controller destroy).
 - Never hard-code 16x. Probe the highest supported rate per video element (`RateProbe`).
 - Manifest permissions are exactly `"storage"` plus the target hosts (derived from
-  `src/platforms/registry.ts`). No `tabs`, `scripting`, `webRequest`,
-  `declarativeNetRequest`.
+  `src/platforms/registry.ts` / `src/shared/hosts.ts`). Experimental platforms' hosts are
+  `optional_host_permissions`, requested when the user turns the platform on (D36). No `tabs`,
+  `scripting`, `webRequest`, `declarativeNetRequest`.
 - Netflix ships disabled by default and labelled "Experimental".
 - Tests use the local fixtures in `tests/fixtures`. They never contact youtube.com or
   netflix.com (the e2e harness blocks all real network access).

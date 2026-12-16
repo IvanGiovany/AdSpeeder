@@ -1129,3 +1129,132 @@ describe('Phase 6 hardening', () => {
     expect(h.video.muted).toBe(false);
   });
 });
+
+describe('D35: content is never boosted, and the Skip wait gives state back', () => {
+  it('holds the rate on a new source until the adapter confirms it is an ad', async () => {
+    let confirmed = true;
+    const h = await setup({
+      configure: (a) => {
+        a.isAdMediaConfirmed = () => confirmed;
+      },
+    });
+    h.adapter.emit(adSnapshot());
+    expect(h.video.playbackRate).toBe(16);
+
+    // Content loads while the ad markers are still clearing: it must not play boosted.
+    confirmed = false;
+    h.video.loadNewSourceWithStart();
+    await flushMicrotasks();
+    expect(phase(h)).toBe('BOOSTING');
+    expect(h.video.playbackRate).toBe(1.5);
+    expect(h.video.muted).toBe(true);
+    h.video.el.dispatchEvent(new Event('playing'));
+    await flushMicrotasks();
+    expect(h.video.playbackRate).toBe(1.5);
+
+    // The markers clear: a normal exit, and the user's state stays.
+    h.adapter.emit(IDLE_SNAPSHOT);
+    vi.advanceTimersByTime(300);
+    expect(phase(h)).toBe('IDLE');
+    expect(h.video.playbackRate).toBe(1.5);
+    expect(h.video.muted).toBe(false);
+  });
+
+  it('boosts the new source again once it is confirmed as the next ad', async () => {
+    let confirmed = true;
+    const h = await setup({
+      configure: (a) => {
+        a.isAdMediaConfirmed = () => confirmed;
+      },
+    });
+    h.adapter.emit(adSnapshot({ pod: { index: 1, total: 2 } }));
+    confirmed = false;
+    h.video.loadNewSourceWithStart();
+    expect(h.video.playbackRate).toBe(1.5);
+    confirmed = true;
+    h.adapter.emit(adSnapshot({ pod: { index: 2, total: 2 } }));
+    expect(h.video.playbackRate).toBe(16);
+  });
+
+  it('keeps the old behaviour for adapters without the confirmation hook', async () => {
+    const h = await setup();
+    h.adapter.emit(adSnapshot());
+    h.video.loadNewSourceWithStart();
+    await flushMicrotasks();
+    expect(h.video.playbackRate).toBe(16);
+  });
+
+  it('restores and reports "skip" while the player waits on its Skip button', async () => {
+    const h = await setup();
+    h.adapter.emit(adSnapshot());
+    expect(h.video.playbackRate).toBe(16);
+    h.adapter.emit({
+      active: false,
+      kind: null,
+      confidence: 0,
+      reasons: ['yt.waiting-for-skip'],
+      waitingForSkip: true,
+    });
+    expect(h.statuses.at(-1)?.phase).toBe('skip');
+    vi.advanceTimersByTime(300);
+    expect(phase(h)).toBe('IDLE');
+    expect(h.video.playbackRate).toBe(1.5);
+    expect(h.video.muted).toBe(false);
+
+    h.adapter.emit(IDLE_SNAPSHOT);
+    expect(h.statuses.at(-1)?.phase).toBe('watching');
+  });
+});
+
+describe('detection health warning', () => {
+  it('reports detection-lost after a cap, and clears it on the next page', async () => {
+    const h = await setup();
+    h.adapter.emit(adSnapshot());
+    vi.advanceTimersByTime(MAX_BOOSTED_MS);
+    expect(h.statuses.at(-1)?.health).toBe('detection-lost');
+    h.adapter.navigate('https://www.youtube.com/watch?v=next');
+    expect(h.statuses.at(-1)?.health).toBeNull();
+  });
+
+  it('reports selector-drift after enough drifting pages, and clears it on a healthy one', async () => {
+    let index = 1;
+    const h = await setup({
+      configure: (a) => {
+        a.getDiagnostics = () => ({ selectorsVersion: 'v', chainIndices: { playerRoot: index } });
+      },
+    });
+    for (let i = 0; i < SELECTOR_DRIFT_PAGES; i++)
+      h.adapter.navigate(`https://x.test/watch?v=${String(i)}`);
+    expect(h.statuses.at(-1)?.health).toBe('selector-drift');
+    expect(h.statuses.at(-1)?.diagnostics).toEqual({
+      selectorsVersion: 'v',
+      chainIndices: { playerRoot: 1 },
+    });
+    index = 0;
+    h.adapter.navigate('https://x.test/watch?v=healthy');
+    expect(h.statuses.at(-1)?.health).toBeNull();
+  });
+});
+
+describe('P6: a user speed change between pod ads is kept', () => {
+  it('keeps the rate the user picks during EXIT_PENDING, through the next ad and the restore', async () => {
+    const h = await setup();
+    h.adapter.emit(adSnapshot({ pod: { index: 1, total: 2 } }));
+    h.adapter.emit(flickerSnapshot());
+    expect(phase(h)).toBe('EXIT_PENDING');
+    userInput();
+    h.video.siteSetsRate(2);
+    await flushMicrotasks();
+
+    h.adapter.emit(adSnapshot({ pod: { index: 2, total: 2 } }));
+    expect(phase(h)).toBe('BOOSTING');
+    expect(h.video.playbackRate).toBe(2);
+    expect(h.video.muted).toBe(true);
+
+    h.adapter.emit(IDLE_SNAPSHOT);
+    vi.advanceTimersByTime(1_000);
+    expect(phase(h)).toBe('IDLE');
+    expect(h.video.playbackRate).toBe(2);
+    expect(h.video.muted).toBe(false);
+  });
+});

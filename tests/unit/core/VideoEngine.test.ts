@@ -389,6 +389,53 @@ describe('post-restore leak watch (D34)', () => {
   });
 });
 
+describe('late 1x reset after restore (P5)', () => {
+  function boostAndRestore(userRate: number, eng = engine) {
+    const video = new FakeVideo({ playbackRate: userRate });
+    eng.boost(video.el, { rate: 16, mute: true });
+    eng.restore(video.el);
+    return video;
+  }
+
+  it.each([800, 3_000])('undoes one reset to 1x %i ms after the ad', async (ms) => {
+    const video = boostAndRestore(1.5);
+    vi.advanceTimersByTime(ms);
+    video.siteSetsRate(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video.playbackRate).toBe(1.5);
+
+    // Only once: a second 1x is the site (or user) meaning it.
+    video.siteSetsRate(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video.playbackRate).toBe(1);
+  });
+
+  it('keeps a 1x the user picked themselves', async () => {
+    let userInput = false;
+    const eng = new VideoEngine(probe, silentLogger(), undefined, () => userInput);
+    const video = boostAndRestore(1.5, eng);
+    vi.advanceTimersByTime(1_000);
+    userInput = true;
+    video.siteSetsRate(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video.playbackRate).toBe(1);
+  });
+
+  it('does nothing when the user watches at 1x anyway, or after the watch window', async () => {
+    const plain = boostAndRestore(1);
+    vi.advanceTimersByTime(1_000);
+    plain.siteSetsRate(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(plain.playbackRate).toBe(1);
+
+    const late = boostAndRestore(1.5);
+    vi.advanceTimersByTime(RESTORE_WATCH_MS);
+    late.siteSetsRate(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(late.playbackRate).toBe(1);
+  });
+});
+
 describe('transfer', () => {
   it('restores the old node, moves the snapshot and boosts the new node', () => {
     const oldVideo = new FakeVideo({ playbackRate: 1.5 });

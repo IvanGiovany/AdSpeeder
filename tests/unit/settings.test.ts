@@ -28,14 +28,14 @@ describe('defaults', () => {
       enabled: true,
       speed: 16,
       mute: true,
-      platforms: { youtube: true, netflix: false },
+      platforms: { youtube: true, netflix: true },
       promoActions: { intro: 'ignore', recap: 'ignore', promo: 'ignore' },
       debug: false,
     });
   });
 
-  it('ship Netflix disabled', () => {
-    expect(defaultSettings().platforms.netflix).toBe(false);
+  it('ship Netflix enabled (D38)', () => {
+    expect(defaultSettings().platforms.netflix).toBe(true);
   });
 
   it('return a fresh object each time', () => {
@@ -123,6 +123,19 @@ describe('get / set / subscribe', () => {
     expect(current).toEqual(defaultSettings());
   });
 
+  it('setSettings() keeps both of two concurrent patches (P3)', async () => {
+    await Promise.all([
+      setSettings({ speed: 4 }),
+      setSettings({ mute: false }),
+      setSettings({ platforms: { netflix: true } }),
+    ]);
+    expect(await getSettings()).toMatchObject({
+      speed: 4,
+      mute: false,
+      platforms: { youtube: true, netflix: true },
+    });
+  });
+
   it('resetSettings() restores defaults', async () => {
     await setSettings({ enabled: false, debug: true });
     await expect(resetSettings()).resolves.toEqual(defaultSettings());
@@ -161,5 +174,14 @@ describe('get / set / subscribe', () => {
     subscribeSettings(listener);
     await fakeBrowser.storage.local.set({ somethingElse: 1 });
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('panic shortcut', () => {
+  it('toggleEnabled() flips enabled and keeps everything else', async () => {
+    const { toggleEnabled } = await import('../../src/shared/settings');
+    await setSettings({ speed: 8 });
+    await expect(toggleEnabled()).resolves.toMatchObject({ enabled: false, speed: 8 });
+    await expect(toggleEnabled()).resolves.toMatchObject({ enabled: true, speed: 8 });
   });
 });

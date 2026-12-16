@@ -60,6 +60,13 @@ export interface PlatformAdapter {
    */
   getMediaShortcutKeys?(): readonly string[];
   getDiagnostics?(): AdapterDiagnostics;
+  /**
+   * D35: whether the media now loaded in the player is an ad, judged from evidence that is
+   * re-read now (ad UI, player API) rather than a class that can linger across a source change.
+   * When implemented, the engine boosts a newly loaded source only after this returns true, so
+   * content that loads while the previous ad's markers are still clearing is never sped up.
+   */
+  isAdMediaConfirmed?(): boolean;
 }
 
 /**

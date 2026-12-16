@@ -27,6 +27,12 @@ export interface AdStateSnapshot {
   reasons: string[]; // sources that fired, for debug overlay + logs
   /** §2.3 SSAI rule: the engine shortens its exit debounce to 100 ms (§3.4, D7). */
   ssaiSuspected?: boolean;
+  /**
+   * The ad's media has played to its end but the player holds on its Skip button and waits
+   * for a real click (D35). Reported with confidence 0 so the engine gives the user's speed
+   * and sound back while they press Skip.
+   */
+  waitingForSkip?: boolean;
 }
 
 /**
@@ -90,6 +96,7 @@ export function sameSnapshot(a: AdStateSnapshot, b: AdStateSnapshot): boolean {
     a.pod?.index === b.pod?.index &&
     a.pod?.total === b.pod?.total &&
     a.ssaiSuspected === b.ssaiSuspected &&
+    a.waitingForSkip === b.waitingForSkip &&
     a.reasons.join() === b.reasons.join()
   );
 }

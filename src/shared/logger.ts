@@ -42,3 +42,19 @@ export function createLogger(scope: string, options: LoggerOptions = {}): Logger
     },
   };
 }
+
+/**
+ * One log argument as text for the debug export. Errors keep their name and message (plain
+ * `JSON.stringify` turns them into `{}`), and values that can't be serialised never throw.
+ */
+export function formatLogArg(arg: unknown): string {
+  if (typeof arg === 'string') return arg;
+  if (arg instanceof Error) return `${arg.name}: ${arg.message}`;
+  // JSON.stringify returns undefined for these.
+  if (arg === undefined || typeof arg === 'function' || typeof arg === 'symbol') return String(arg);
+  try {
+    return JSON.stringify(arg);
+  } catch {
+    return '[unserialisable value]'; // e.g. a circular object
+  }
+}

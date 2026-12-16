@@ -1,11 +1,13 @@
 import { browser } from '../../shared/browser';
+import { platformForHost } from '../../shared/hosts';
+import { browserLabel, buildReportUrl, healthMessage } from '../../shared/report';
 import { sendMessage, sendTabMessage, type TabStatus } from '../../shared/messaging';
 import {
   getSettings,
-  setSettings,
   subscribeSettings,
   SPEED_OPTIONS,
   type Settings,
+  type SettingsPatch,
 } from '../../shared/settings';
 import {
   preserveControlFocus,
@@ -32,8 +34,8 @@ function render() {
   const restoreFocus = preserveControlFocus();
   controlsLifetime.abort();
   controlsLifetime = new AbortController();
-  const change = (patch: Parameters<typeof setSettings>[0]) => {
-    void setSettings(patch).catch(showError);
+  const change = (patch: SettingsPatch) => {
+    void sendMessage({ type: 'set-settings', patch }).catch(showError);
   };
   const life = controlsLifetime.signal;
   controls.replaceChildren(
@@ -98,18 +100,31 @@ grant?.addEventListener(
   },
   { signal },
 );
+document.getElementById('report')?.addEventListener(
+  'click',
+  () => {
+    const url = buildReportUrl({
+      version: browser.runtime.getManifest().version,
+      browser: browserLabel(navigator.userAgent),
+      status,
+    });
+    void browser.tabs.create({ url }).catch(showError);
+  },
+  { signal },
+);
 async function refresh() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   let next: TabStatus | null = null;
   let access = true;
+  let platformOff = false;
   origins = [];
   if (tab?.url) {
     const url = new URL(tab.url);
-    if (
-      ['www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'www.netflix.com'].includes(
-        url.hostname,
-      )
-    ) {
+    const platform = platformForHost(url.hostname);
+    // P7: a platform the user hasn't turned on needs no access yet; say how to turn it on.
+    if (platform && !settings.platforms[platform]) {
+      platformOff = true;
+    } else if (platform) {
       origins = [`*://${url.hostname}/*`];
       access = await browser.permissions.contains({ origins });
     }
@@ -126,7 +141,7 @@ async function refresh() {
     access = await browser.permissions.contains({ origins: declared });
     if (!access) origins = declared;
   }
-  if (tab?.id !== undefined && access)
+  if (tab?.id !== undefined && access && !platformOff)
     next = await sendTabMessage(tab.id, { type: 'get-status' }).catch(() => null);
   if (next?.maxRate !== status?.maxRate) {
     status = next;
@@ -137,10 +152,18 @@ async function refresh() {
   if (label)
     label.textContent = !settings.enabled
       ? 'AdSpeeder is off'
-      : !access
-        ? 'Access needed · grant access or enable this site in Safari settings'
-        : formatStatus(status);
+      : platformOff
+        ? 'This site is off · turn it on in Settings'
+        : !access
+          ? 'Access needed · grant access or enable this site in Safari settings'
+          : formatStatus(status);
   if (grant) grant.hidden = access;
+  const health = document.getElementById('health');
+  if (health) {
+    const issue = settings.enabled ? (status?.health ?? null) : null;
+    health.hidden = issue === null;
+    health.textContent = issue ? healthMessage(issue) : '';
+  }
   const stats = await sendMessage({ type: 'get-stats' });
   const target = document.getElementById('stats');
   if (target) {
@@ -164,6 +187,8 @@ async function refresh() {
     }
   }
 }
+/** P8: often enough for a live status line, without keeping the background awake. */
+const REFRESH_MS = 1500;
 async function start() {
   settings = await getSettings();
   render();
@@ -178,7 +203,7 @@ async function start() {
   await refresh();
   const timer = setInterval(() => {
     void refresh().catch(showError);
-  }, 500);
+  }, REFRESH_MS);
   signal.addEventListener(
     'abort',
     () => {

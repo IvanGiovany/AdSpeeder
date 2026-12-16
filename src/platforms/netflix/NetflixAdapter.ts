@@ -3,6 +3,52 @@ import { BaseAdapter, type AdapterCapabilities, type AdapterContext } from '../P
 import type { AdSignal, SegmentKind } from '../signals';
 import { SELECTORS, SELECTORS_VERSION } from './selectors';
 
+/**
+ * P7: the ad label in Netflix's UI languages, lower-cased. The English "Ad" is from a live
+ * capture; the others are the common translations of "Ad" and are UNVERIFIED until a capture
+ * in that language. Matching is on the whole label, or the label's first word.
+ */
+export const AD_LABELS: ReadonlySet<string> = new Set([
+  'ad',
+  'ads',
+  'advert',
+  'anuncio',
+  'anúncio',
+  'publicité',
+  'pub',
+  'werbung',
+  'anzeige',
+  'pubblicità',
+  'reclame',
+  'advertentie',
+  'annons',
+  'reklame',
+  'mainos',
+  'reklama',
+  'reklam',
+  'διαφήμιση',
+  'реклама',
+  'iklan',
+  'quảng cáo',
+  'โฆษณา',
+  'إعلان',
+  'פרסומת',
+  'विज्ञापन',
+  '広告',
+  '광고',
+  '广告',
+  '廣告',
+]);
+
+/** True for a label reading "Ad" in a supported language (P7). */
+export function isAdLabel(text: string | null | undefined): boolean {
+  const label = (text ?? '').trim().toLocaleLowerCase();
+  if (label === '') return false;
+  if (AD_LABELS.has(label)) return true;
+  const first = label.split(/[\s·•:|,-]+/u)[0] ?? '';
+  return AD_LABELS.has(first);
+}
+
 /** Provisional DOM facts only; the engine owns all media writes and hysteresis (§2.4). */
 export class NetflixAdapter extends BaseAdapter {
   readonly id = 'netflix';
@@ -40,7 +86,7 @@ export class NetflixAdapter extends BaseAdapter {
   private visible(key: keyof typeof SELECTORS): boolean {
     const el = this.root && this.match(key, this.root);
     if (!el) return false;
-    if (key === 'adBreak' && el.textContent.trim() !== 'Ad') return false;
+    if (key === 'adBreak' && !isAdLabel(el.textContent)) return false;
     for (let node: Element | null = el; node; node = node.parentElement) {
       const style = getComputedStyle(node);
       if (node.hasAttribute('hidden') || style.display === 'none' || style.visibility === 'hidden')

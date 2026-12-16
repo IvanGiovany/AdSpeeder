@@ -35,8 +35,8 @@ interface Started {
 
 const started: Started[] = [];
 
-async function start(): Promise<Started> {
-  const adapter = new CountingAdapter();
+async function start(scriptFallback = false): Promise<Started> {
+  const adapter = new CountingAdapter(scriptFallback);
   const lifetime = new AbortController();
   await adapter.init({ settings: defaultSettings(), log: silentLogger(), signal: lifetime.signal });
   const snapshots: AdStateSnapshot[] = [];
@@ -168,7 +168,8 @@ describe('ad pod fixture (Y1 + Y3, pod parsing, flicker)', () => {
     module.innerHTML = '<div class="ytp-ad-player-overlay-layout" hidden>Ad 1 of 1</div>';
     await settle();
     expect(s.last().confidence).toBe(0);
-    module.innerHTML = '<div style="display:none"><span class="ytp-ad-badge__text">Ad</span></div>';
+    module.innerHTML =
+      '<div style="display:none"><span class="ytp-ad-pod-index">1 of 2</span></div>';
     await settle();
     expect(s.last().confidence).toBe(0);
   });
@@ -414,7 +415,7 @@ describe('MAIN-world bridge (Y4)', () => {
   it('injects the bridge via <script src> after 1 s only if it never announced itself', async () => {
     vi.useFakeTimers();
     loadFixture('youtube-ad-pod');
-    await start();
+    await start(true); // the Safari build (P2)
     const injected: string[] = [];
     new MutationObserver((records) => {
       for (const node of records.flatMap((r) => [...r.addedNodes])) {
@@ -429,11 +430,19 @@ describe('MAIN-world bridge (Y4)', () => {
     expect(document.querySelectorAll('script')).toHaveLength(0);
   });
 
+  it('never injects outside the Safari build (P2)', async () => {
+    vi.useFakeTimers();
+    loadFixture('youtube-ad-pod');
+    await start(false);
+    vi.advanceTimersByTime(BRIDGE_FALLBACK_MS * 2);
+    expect(document.querySelectorAll('script')).toHaveLength(0);
+  });
+
   it('does not inject when the MAIN-world script is running', async () => {
     vi.useFakeTimers();
     loadFixture('youtube-ad-pod');
     document.documentElement.setAttribute(BRIDGE_READY_ATTR, '');
-    await start();
+    await start(true);
     vi.advanceTimersByTime(BRIDGE_FALLBACK_MS);
     expect(document.querySelectorAll('script')).toHaveLength(0);
   });
@@ -500,4 +509,72 @@ it('Phase 6: 500 watched mutations before the next frame cost one evaluation; ne
     observe.mock.calls.some(([target, opts]) => target === document.body && opts?.subtree),
   ).toBe(false);
   observe.mockRestore();
+});
+
+describe('D35: waiting on Skip, and confirming ad media', () => {
+  beforeEach(() => {
+    loadFixture('youtube-ad-pod');
+  });
+
+  function setMedia(v: HTMLVideoElement, currentTime: number, duration: number): void {
+    Object.defineProperty(v, 'currentTime', { configurable: true, value: currentTime });
+    Object.defineProperty(v, 'duration', { configurable: true, value: duration });
+  }
+
+  function showAd(): HTMLButtonElement {
+    document.querySelector('#movie_player')?.classList.add('ad-showing');
+    const module = document.querySelector('.video-ads');
+    if (!module) throw new Error('no ad module');
+    module.innerHTML =
+      '<div class="ytp-ad-player-overlay-layout">' +
+      '<span class="ytp-ad-pod-index">1 of 2</span>' +
+      '<div class="ytp-skip-ad"><button type="button">Skip</button></div></div>';
+    const button = module.querySelector('button');
+    if (!button) throw new Error('no skip button');
+    return button;
+  }
+
+  it('reports waitingForSkip with confidence 0 once the ad media has played out', async () => {
+    const s = await start();
+    const button = showAd();
+    const clicks = vi.fn();
+    button.addEventListener('click', clicks);
+    setMedia(video(), 3, 27.4);
+    await settle();
+    expect(s.last()).toMatchObject({ confidence: 0.9 });
+    expect(s.last().waitingForSkip).toBeUndefined();
+    expect(clicks).not.toHaveBeenCalled();
+
+    setMedia(video(), 27.3, 27.4);
+    video().dispatchEvent(new Event('pause'));
+    await settle();
+    expect(s.last()).toMatchObject({ confidence: 0, waitingForSkip: true });
+    expect(clicks).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(button);
+
+    // Evaluating again does not press it twice.
+    s.adapter.evaluateNow();
+    expect(clicks).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not steal focus from a text field', async () => {
+    await start();
+    const field = document.createElement('textarea');
+    document.body.append(field);
+    field.focus();
+    showAd();
+    setMedia(video(), 27.4, 27.4);
+    video().dispatchEvent(new Event('ended'));
+    await settle();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('confirms ad media only from fresh ad evidence, not the player class alone', async () => {
+    const s = await start();
+    expect(s.adapter.isAdMediaConfirmed()).toBe(false);
+    document.querySelector('#movie_player')?.classList.add('ad-showing');
+    expect(s.adapter.isAdMediaConfirmed()).toBe(false);
+    showAd();
+    expect(s.adapter.isAdMediaConfirmed()).toBe(true);
+  });
 });

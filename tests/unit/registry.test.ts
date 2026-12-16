@@ -12,8 +12,8 @@ describe('registry', () => {
     for (const a of ADAPTERS) expect(a.defaultEnabled, a.id).toBe(defaults[a.id]);
   });
 
-  it('ships Netflix disabled and experimental', () => {
-    expect(def('netflix')).toMatchObject({ defaultEnabled: false, experimental: true });
+  it('ships Netflix enabled and not experimental (D38)', () => {
+    expect(def('netflix')).toMatchObject({ defaultEnabled: true, experimental: false });
   });
 
   it('creates adapters whose id matches their entry', () => {

@@ -54,6 +54,7 @@ export class FakeAdapter implements PlatformAdapter {
   getInteractionRoot?: () => Element | null;
   getMediaShortcutKeys?: () => readonly string[];
   getDiagnostics?: () => AdapterDiagnostics;
+  isAdMediaConfirmed?: () => boolean;
   destroyed = false;
   private snapshot: AdStateSnapshot = IDLE_SNAPSHOT;
   private video: HTMLVideoElement | null;

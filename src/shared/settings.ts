@@ -14,6 +14,9 @@ export const SPEED_OPTIONS = [2, 4, 8, 16] as const;
 export type Speed = (typeof SPEED_OPTIONS)[number];
 
 export const SCHEMA_VERSION = 1;
+
+/** Manifest command id of the panic shortcut (on/off). */
+export const TOGGLE_COMMAND = 'toggle-enabled';
 export const STORAGE_KEY = 'settings';
 
 export interface Settings {
@@ -43,8 +46,8 @@ export function defaultSettings(): Settings {
     enabled: true,
     speed: 16,
     mute: true,
-    // Netflix ships disabled and experimental (Overview, §2.4).
-    platforms: { youtube: true, netflix: false },
+    // Netflix ships on by default alongside YouTube (owner, 2026-12-16, D38).
+    platforms: { youtube: true, netflix: true },
     promoActions: { intro: 'ignore', recap: 'ignore', promo: 'ignore' },
     debug: false,
   };
@@ -131,6 +134,17 @@ export function applyPatch(current: Settings, patch: SettingsPatch): Settings {
   });
 }
 
+// Every write is a read-modify-write of the whole object. Serialising them keeps two quick
+// changes from overwriting each other. Extension pages send their patches to the background
+// ('set-settings'), so this one queue orders writes from every popup and options page (P3).
+let writes: Promise<unknown> = Promise.resolve();
+
+function serialized<T>(task: () => Promise<T>): Promise<T> {
+  const run = writes.then(task, task);
+  writes = run.catch(() => undefined);
+  return run;
+}
+
 async function readStored(): Promise<unknown> {
   const result = await browser.storage.local.get(STORAGE_KEY);
   return result[STORAGE_KEY];
@@ -140,27 +154,48 @@ export async function getSettings(): Promise<Settings> {
   return migrate(await readStored());
 }
 
-export async function setSettings(patch: SettingsPatch): Promise<Settings> {
-  const next = applyPatch(await getSettings(), patch);
-  await browser.storage.local.set({ [STORAGE_KEY]: next });
-  return next;
+export function setSettings(patch: SettingsPatch): Promise<Settings> {
+  return serialized(async () => {
+    const next = applyPatch(await getSettings(), patch);
+    await browser.storage.local.set({ [STORAGE_KEY]: next });
+    return next;
+  });
 }
 
-export async function resetSettings(): Promise<Settings> {
-  const next = defaultSettings();
-  await browser.storage.local.set({ [STORAGE_KEY]: next });
-  return next;
+export function resetSettings(): Promise<Settings> {
+  return serialized(async () => {
+    const next = defaultSettings();
+    await browser.storage.local.set({ [STORAGE_KEY]: next });
+    return next;
+  });
+}
+
+/** Panic shortcut: flips `enabled` inside the write queue, so it can't race other writes. */
+export function toggleEnabled(): Promise<Settings> {
+  return serialized(async () => {
+    const current = await getSettings();
+    const next = applyPatch(current, { enabled: !current.enabled });
+    await browser.storage.local.set({ [STORAGE_KEY]: next });
+    return next;
+  });
+}
+
+/** Writes defaults on first install, in the same queue as every other settings write. */
+export function installDefaultSettings(): Promise<Settings> {
+  return resetSettings();
 }
 
 /**
  * Re-writes stored settings in the current schema (run on extension update). Data from a
  * newer schema is left untouched so a later upgrade doesn't lose it.
  */
-export async function migrateStoredSettings(): Promise<Settings> {
-  const stored = await readStored();
-  const settings = migrate(stored);
-  if (!isFromNewerSchema(stored)) await browser.storage.local.set({ [STORAGE_KEY]: settings });
-  return settings;
+export function migrateStoredSettings(): Promise<Settings> {
+  return serialized(async () => {
+    const stored = await readStored();
+    const settings = migrate(stored);
+    if (!isFromNewerSchema(stored)) await browser.storage.local.set({ [STORAGE_KEY]: settings });
+    return settings;
+  });
 }
 
 export type SettingsListener = (next: Settings, prev: Settings | null) => void;

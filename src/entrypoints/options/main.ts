@@ -1,9 +1,8 @@
 import { browser } from '../../shared/browser';
+import { optionalOrigins } from '../../shared/hosts';
 import { sendMessage, sendTabMessage, type DebugEvent } from '../../shared/messaging';
 import {
   getSettings,
-  setSettings,
-  resetSettings,
   subscribeSettings,
   PLATFORM_IDS,
   PROMO_KINDS,
@@ -33,7 +32,7 @@ const saved = () => {
   if (el) el.textContent = 'Saved';
 };
 function change(patch: SettingsPatch) {
-  void setSettings(patch).then(saved).catch(showError);
+  void sendMessage({ type: 'set-settings', patch }).then(saved).catch(showError);
 }
 function render(s: Settings) {
   const restoreFocus = preserveControlFocus();
@@ -43,11 +42,26 @@ function render(s: Settings) {
   document.getElementById('platforms')?.replaceChildren(
     ...PLATFORM_IDS.map((id) =>
       createToggle({
-        label: id === 'netflix' ? 'Netflix · Experimental' : 'YouTube',
+        label: id === 'netflix' ? 'Netflix' : 'YouTube',
         checked: s.platforms[id],
         signal: life,
         onChange: (enabled) => {
-          change({ platforms: { [id]: enabled } });
+          const origins = optionalOrigins(id);
+          if (origins.length === 0) {
+            change({ platforms: { [id]: enabled } });
+          } else if (enabled) {
+            // P7: ask for the site only now; request() must run inside this click.
+            void browser.permissions
+              .request({ origins })
+              .then((granted) => {
+                if (granted) change({ platforms: { [id]: true } });
+                else void getSettings().then(render);
+              })
+              .catch(showError);
+          } else {
+            change({ platforms: { [id]: false } });
+            void browser.permissions.remove({ origins }).catch(() => undefined);
+          }
         },
       }),
     ),
@@ -134,7 +148,10 @@ const actions: Record<string, () => Promise<unknown>> = {
     saved();
   },
   'reset-settings': async () => {
-    await resetSettings();
+    await sendMessage({ type: 'reset-settings' });
+    // Give back any optional site access the defaults don't need (P7).
+    const origins = PLATFORM_IDS.flatMap((id) => optionalOrigins(id));
+    if (origins.length > 0) await browser.permissions.remove({ origins }).catch(() => undefined);
     saved();
   },
   export: async () => {
