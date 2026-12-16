@@ -26,8 +26,8 @@ export const ADAPTERS = [
     id: 'netflix',
     displayName: 'Netflix',
     matches: PLATFORM_MATCHES.netflix,
-    defaultEnabled: false,
-    experimental: true,
+    defaultEnabled: true,
+    experimental: false,
     create: () => new NetflixAdapter(),
   },
 ] as const satisfies readonly AdapterDefinition[];

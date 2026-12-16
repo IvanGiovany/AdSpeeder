@@ -28,14 +28,14 @@ describe('defaults', () => {
       enabled: true,
       speed: 16,
       mute: true,
-      platforms: { youtube: true, netflix: false },
+      platforms: { youtube: true, netflix: true },
       promoActions: { intro: 'ignore', recap: 'ignore', promo: 'ignore' },
       debug: false,
     });
   });
 
-  it('ship Netflix disabled', () => {
-    expect(defaultSettings().platforms.netflix).toBe(false);
+  it('ship Netflix enabled (D38)', () => {
+    expect(defaultSettings().platforms.netflix).toBe(true);
   });
 
   it('return a fresh object each time', () => {

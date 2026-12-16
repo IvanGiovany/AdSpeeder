@@ -8,7 +8,7 @@ and Edge. It does not block network requests. Settings and statistics stay local
 
 These steps let reviewers build and test the project from source. No API key or developer
 account is required. Version 0.2.0 is a review candidate installed locally rather than from a
-browser store. Netflix is **Experimental** and disabled by default.
+browser store. YouTube and Netflix are both on by default.
 
 ### 1. Download and install dependencies
 
@@ -85,8 +85,7 @@ Open `edge://extensions`, enable **Developer mode**, click **Load unpacked**, an
    return. Turn it on again to continue testing.
 
 **Netflix:** use your own account on a plan that shows ads. In the popup, click **Settings**,
-turn on **Netflix · Experimental** and allow access to netflix.com when the browser asks,
-then open or refresh a Netflix watch page. Repeat the
+check that **Netflix** is on (it is by default), then open or refresh a Netflix watch page. Repeat the
 checks above. Netflix can attempt up to **16×**, with fallback if the browser rejects a
 rate. Detection uses the **Ad** label observed in a user capture, plus common translations
 that are not yet verified. Smooth real Netflix playback at 16× remains unverified. If playback stalls, select a
@@ -114,7 +113,7 @@ The browser runs in the background. The terminal prints the result for each scen
 | `npm` is missing or the build fails | Install Node.js 24, reopen the terminal, and check `node --version` and `npm --version`. Run `npm ci` in the folder containing `package.json`.                                       |
 | Cannot find the manifest            | Build your browser version first. Firefox loads the manifest file; Chrome and Edge load the output folder.                                                                           |
 | Popup says access is needed         | Grant site access in the popup or browser extension settings, then refresh the video page.                                                                                           |
-| Netflix does nothing                | Enable **Netflix · Experimental** in Settings and allow netflix.com access. Check that an ad is playing and the interface shows the **Ad** label.                                    |
+| Netflix does nothing                | Check that **Netflix** is on in Settings. Check that an ad is playing and the interface shows the **Ad** label.                                                                      |
 | No ads appear                       | Use an account that receives ads and temporarily disable other ad blockers. Ad availability depends on the service and account. Use the local automated demo for a repeatable check. |
 | Changes do not appear               | Rebuild for your browser, reload AdSpeeder on the browser's extensions/debugging page, then refresh the video tab.                                                                   |
 | Firefox extension disappeared       | Load the temporary add-on again after restarting Firefox.                                                                                                                            |

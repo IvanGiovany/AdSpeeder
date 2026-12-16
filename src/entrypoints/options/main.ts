@@ -42,7 +42,7 @@ function render(s: Settings) {
   document.getElementById('platforms')?.replaceChildren(
     ...PLATFORM_IDS.map((id) =>
       createToggle({
-        label: id === 'netflix' ? 'Netflix · Experimental' : 'YouTube',
+        label: id === 'netflix' ? 'Netflix' : 'YouTube',
         checked: s.platforms[id],
         signal: life,
         onChange: (enabled) => {
@@ -149,7 +149,7 @@ const actions: Record<string, () => Promise<unknown>> = {
   },
   'reset-settings': async () => {
     await sendMessage({ type: 'reset-settings' });
-    // Defaults turn Netflix off: give its optional site access back too (P7).
+    // Give back any optional site access the defaults don't need (P7).
     const origins = PLATFORM_IDS.flatMap((id) => optionalOrigins(id));
     if (origins.length > 0) await browser.permissions.remove({ origins }).catch(() => undefined);
     saved();

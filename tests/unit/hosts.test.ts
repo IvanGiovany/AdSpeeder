@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADAPTERS } from '../../src/platforms/registry';
+import { ADAPTERS, type AdapterDefinition } from '../../src/platforms/registry';
 import { PLATFORM_MATCHES, platformForHost } from '../../src/shared/hosts';
 
 describe('shared host list', () => {
@@ -25,11 +25,11 @@ describe('optional platforms (P7)', () => {
   it('are exactly the experimental adapters', async () => {
     const { OPTIONAL_PLATFORMS, optionalOrigins } = await import('../../src/shared/hosts');
     expect([...OPTIONAL_PLATFORMS].sort()).toEqual(
-      ADAPTERS.filter((a) => a.experimental)
+      ADAPTERS.filter((a: AdapterDefinition) => a.experimental)
         .map((a) => a.id)
         .sort(),
     );
-    expect(optionalOrigins('netflix')).toEqual(['*://www.netflix.com/*']);
+    expect(optionalOrigins('netflix')).toEqual([]);
     expect(optionalOrigins('youtube')).toEqual([]);
   });
 });

@@ -12,10 +12,10 @@ export const PLATFORM_MATCHES = {
 
 /**
  * Platforms whose hosts are `optional_host_permissions`, asked for only when the user turns
- * the platform on (review P7). The experimental ones: users who never enable Netflix never
- * see a Netflix permission warning.
+ * the platform on (review P7). These are the experimental ones; none are today, since Netflix
+ * ships on by default and needs its site access at install (D38).
  */
-export const OPTIONAL_PLATFORMS: readonly PlatformId[] = ['netflix'];
+export const OPTIONAL_PLATFORMS: readonly PlatformId[] = [];
 
 /** Match patterns to request when the user turns `id` on; empty when always granted. */
 export function optionalOrigins(id: PlatformId): string[] {

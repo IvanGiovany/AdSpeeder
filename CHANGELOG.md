@@ -10,6 +10,8 @@
   button.
 - Netflix asks for site access only when you turn it on, and recognises the ad label in more
   languages (D36).
+- Netflix is on by default and no longer labelled Experimental; its site access is part of
+  the install (D38, owner 2026-12-16; real-account testing still pending).
 - New: detection health warning, Report a problem, and the Alt+Shift+A on/off shortcut (D37).
 - Fixes: settings changes from the popup and Settings no longer overwrite each other; a late
   reset to 1x after an ad is undone once; speed changes between pod ads are kept; stale crash

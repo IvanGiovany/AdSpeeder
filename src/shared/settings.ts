@@ -46,8 +46,8 @@ export function defaultSettings(): Settings {
     enabled: true,
     speed: 16,
     mute: true,
-    // Netflix ships disabled and experimental (Overview, §2.4).
-    platforms: { youtube: true, netflix: false },
+    // Netflix ships on by default alongside YouTube (owner, 2026-12-16, D38).
+    platforms: { youtube: true, netflix: true },
     promoActions: { intro: 'ignore', recap: 'ignore', promo: 'ignore' },
     debug: false,
   };
